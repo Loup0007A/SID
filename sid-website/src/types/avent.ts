@@ -24,6 +24,7 @@ export type AventCase = {
   bonus: boolean;
   meilleur: number | null;
   mes_points: number | null;
+  ma_place?: number | null;
   essais_restants: number;
 };
 
@@ -36,6 +37,8 @@ export type AventEtat = {
   aujourdhui: string;
   essais_par_jour: number;
   bonus_jour: number;
+  bareme?: number[];
+  participation?: number;
   distribue: boolean;
   cases: AventCase[];
   mon_rang: number | null;
@@ -101,3 +104,14 @@ export function recompenseTexte(r: AventRecompense | null) {
 export function jourCourt(iso: string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
+
+/** « 1er : 100, 2e : 80, 3e : 65 … » (les premières places du barème). */
+export function baremeTexte(b: number[] | undefined, n = 3) {
+  if (!b?.length) return "";
+  return b
+    .slice(0, n)
+    .map((v, i) => `${i === 0 ? "1er" : `${i + 1}e`} ${v}`)
+    .join(", ");
+}
+
+export const place = (n: number) => (n === 1 ? "1er" : `${n}e`);

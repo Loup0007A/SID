@@ -115,3 +115,15 @@ base).
 Chocolat 4, étoile 20, lutins 80, 160, 320 et 640, niveau vidé 200 (au lieu
 de 25, 120, 500 à 4 000 et 1 200). Contrôle des scores : 25 000 au plus,
 140 par seconde.
+
+## Points par place (migration 0139)
+
+Chaque case devient un petit classement. Les places rapportent des points
+fixes selon un barème réglable dans Administration → Avent : par défaut
+100, 80, 65, 55, 48, 42, 37, 33, 30, 27, 24, 21, 18, 16, 14, 12, 10, 8, 6,
+5 pour les 20 premiers, puis 2 points de participation. Ex aequo : le score
+obtenu le premier passe devant. Un score nul ne rapporte rien. Le bonus du
+jour s'ajoute ; il passe de 100 à 10 s'il était resté à sa valeur
+d'origine. Le classement de l'événement additionne les cases ; les
+récompenses restent distribuées à la clôture. La fenêtre d'une case montre
+ta place et les points de chaque place du podium.

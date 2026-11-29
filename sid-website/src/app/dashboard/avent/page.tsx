@@ -7,13 +7,13 @@ import Link from "next/link";
 import { MiniJeu } from "@/components/avent/MiniJeu";
 import { SalleEssai } from "@/components/avent/SalleEssai";
 import { buttonPrimary } from "@/lib/ui";
-import { AVANTAGES, jourCourt, rangs, recompenseTexte, z, type AventCase, type AventEtat, type AventLigne } from "@/types/avent";
+import { AVANTAGES, baremeTexte, place, jourCourt, rangs, recompenseTexte, z, type AventCase, type AventEtat, type AventLigne } from "@/types/avent";
 
 /** Calendrier de l'avent (Lot 103, migration 0134). */
 
 type Partie = { partie: string; jeu: string; graine: number; essais_restants: number };
 type Resultat = { ok: boolean; motif?: string; score?: number; record?: boolean; meilleur?: number; bonus?: boolean; rang?: number | null; points?: number };
-type Podium = { rang: number; nickname: string; score: number; moi: boolean };
+type Podium = { rang: number; nickname: string; score: number; points?: number; moi: boolean };
 type Entrainement = {
   gratuits: number;
   credits: number;
@@ -70,9 +70,10 @@ export default function AventPage() {
         <div className="max-w-2xl space-y-1">
           <h1 className="font-display text-2xl uppercase tracking-wide text-red">Calendrier de l&apos;avent {etat.edition}</h1>
           <p className="font-body text-sm text-paper/85">
-            Une case par jour jusqu&apos;au 24 décembre, chacune avec son mini-jeu. Ton meilleur score de chaque case rapporte jusqu&apos;à 1 000 points
-            (le meilleur joueur de la case a 1 000){etat.bonus_jour > 0 ? `, plus ${etat.bonus_jour} si tu la joues le jour où elle s'ouvre` : ""}.{" "}
-            {etat.essais_par_jour} essai{etat.essais_par_jour > 1 ? "s" : ""} par case et par jour.
+            Une case par jour jusqu&apos;au 24 décembre, chacune avec son mini-jeu et son petit classement. Selon ta place sur la case, tu marques des
+            points : {baremeTexte(etat.bareme)}… puis {etat.participation ?? 0} par participation au-delà de la {etat.bareme?.length ?? 0}e place
+            {etat.bonus_jour > 0 ? `, plus ${etat.bonus_jour} si tu la joues le jour où elle s'ouvre` : ""}. Le classement de l&apos;événement additionne
+            toutes les cases. {etat.essais_par_jour} essai{etat.essais_par_jour > 1 ? "s" : ""} par case et par jour.
           </p>
         </div>
         <div className="glass-card flex items-baseline gap-3 px-4 py-2">
@@ -250,7 +251,7 @@ function Porte({ c, aujourdhui, onOuvrir }: { c: AventCase; aujourdhui: string; 
           "Bientôt"
         ) : jouee ? (
           <>
-            <b>{c.mes_points} pts</b>
+            <b>{c.ma_place ? `${place(c.ma_place)} · ` : ""}{c.mes_points} pts</b>
             <br />
             {c.nom}
           </>
@@ -378,7 +379,7 @@ function Fenetre({ c, etat, onFermer, onChange }: { c: AventCase; etat: AventEta
 
             <div className="grid grid-cols-3 gap-2 text-center">
               <Chiffre titre="Ton record" valeur={c.mon_score ?? "–"} />
-              <Chiffre titre="Tes points" valeur={c.mes_points ?? "–"} />
+              <Chiffre titre={c.mes_points !== null ? `${c.mes_points} pts` : "Ta place"} valeur={c.ma_place ? place(c.ma_place) : "–"} />
               <Chiffre titre="Essais du jour" valeur={`${c.essais_restants}/${etat.essais_par_jour}`} />
             </div>
 
@@ -407,7 +408,10 @@ function Fenetre({ c, etat, onFermer, onChange }: { c: AventCase; etat: AventEta
                       <span className="min-w-0 break-words">
                         <span className="font-mono text-xs">{p.rang}.</span> {p.nickname}
                       </span>
-                      <span className="font-mono text-xs">{p.score.toLocaleString("fr-FR")}</span>
+                      <span className="font-mono text-xs">
+                        {p.score.toLocaleString("fr-FR")}
+                        {p.points !== undefined && <span className="ml-2 text-paper/80">+{p.points}</span>}
+                      </span>
                     </li>
                   ))}
                 </ol>

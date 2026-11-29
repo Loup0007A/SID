@@ -22,6 +22,8 @@ type Admin = {
     essais_par_jour: number;
     bonus_jour: number;
     entrainements_gratuits?: number;
+    bareme?: number[];
+    participation?: number;
     distribue_at: string | null;
   };
   edition: number;
@@ -50,7 +52,7 @@ export default function AventAdminPage() {
   const [d, setD] = useState<Admin | null>(null);
   const [refus, setRefus] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const [cfg, setCfg] = useState({ actif: true, debut: "", fin: "", essais: "3", bonus: "100", entr: "3" });
+  const [cfg, setCfg] = useState({ actif: true, debut: "", fin: "", essais: "3", bonus: "100", entr: "3", bareme: "", participation: "2" });
   const [b, setB] = useState<Brouillon>(VIDE);
   const [occupe, setOccupe] = useState(false);
 
@@ -62,7 +64,7 @@ export default function AventAdminPage() {
     }
     const a = data as Admin;
     setD(a);
-    setCfg({ actif: a.config.actif, debut: a.config.debut, fin: versChamp(a.config.fin), essais: String(a.config.essais_par_jour), bonus: String(a.config.bonus_jour), entr: String(a.config.entrainements_gratuits ?? 3) });
+    setCfg({ actif: a.config.actif, debut: a.config.debut, fin: versChamp(a.config.fin), essais: String(a.config.essais_par_jour), bonus: String(a.config.bonus_jour), entr: String(a.config.entrainements_gratuits ?? 3), bareme: (a.config.bareme ?? []).join(", "), participation: String(a.config.participation ?? 2) });
   }, [supabase]);
   useEffect(() => {
     charger();
@@ -95,8 +97,9 @@ export default function AventAdminPage() {
             <SidIcon name="gift" /> Calendrier de l&apos;avent {d.edition}
           </h1>
           <p className="mt-1 font-body text-sm text-paper/85">
-            Une case par jour à partir de la date d&apos;ouverture. Points d&apos;une case : 1 000 × score ÷ meilleur score de la case, plus le bonus si
-            elle est jouée le jour où elle s&apos;ouvre. Les récompenses se distribuent une fois le calendrier clos.
+            Une case par jour à partir de la date d&apos;ouverture. Chaque case a son petit classement : les places rapportent les points du barème
+            (puis les points de participation), plus le bonus si la case est jouée le jour où elle s&apos;ouvre. Le classement de l&apos;événement additionne
+            les cases ; les récompenses se distribuent une fois le calendrier clos.
           </p>
         </div>
         <Link href="/dashboard/avent" className={buttonOutline}>
@@ -145,6 +148,17 @@ export default function AventAdminPage() {
             <input type="number" min={0} max={20} className={field} value={cfg.entr} onChange={(e) => setCfg({ ...cfg, entr: e.target.value })} />
           </label>
         </div>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
+          <label className="space-y-1">
+            <span className={labelClass}>Barème par place (1re, 2e, 3e…)</span>
+            <input className={field} value={cfg.bareme} onChange={(e) => setCfg({ ...cfg, bareme: e.target.value })} placeholder="100, 80, 65, 55…" />
+            <span className="block font-body text-xs text-paper/80">Jusqu&apos;à 50 places, chaque valeur au plus égale à la précédente.</span>
+          </label>
+          <label className="space-y-1">
+            <span className={labelClass}>Places suivantes (participation)</span>
+            <input type="number" min={0} max={1000} className={field} value={cfg.participation} onChange={(e) => setCfg({ ...cfg, participation: e.target.value })} />
+          </label>
+        </div>
         <label className="flex items-center gap-2 font-body text-sm text-paper">
           <input type="checkbox" checked={cfg.actif} onChange={(e) => setCfg({ ...cfg, actif: e.target.checked })} />
           Calendrier ouvert (décoché : personne ne peut jouer)
@@ -164,6 +178,11 @@ export default function AventAdminPage() {
                   essais_par_jour: Number(cfg.essais),
                   bonus_jour: Number(cfg.bonus),
                   entrainements_gratuits: Number(cfg.entr),
+                  bareme: cfg.bareme
+                    .split(/[,;\s]+/)
+                    .filter(Boolean)
+                    .map(Number),
+                  participation: Number(cfg.participation),
                 },
               },
               "Réglages enregistrés.",
