@@ -23,5 +23,5 @@ export const JEUX: Record<string, { creer: CreerJeu; commandes: string }> = {
   cheminees: { creer: cheminees, commandes: "Touche (ou espace) pour lâcher un cadeau. Vise la cheminée en tenant compte du défilement." },
   luge: { creer: luge, commandes: "Touche (ou espace, ↑) pour sauter ; garde appuyé pour sauter plus haut." },
   memoire: { creer: memoire, commandes: "Touche deux cartes pour les retourner." },
-  carillon: { creer: carillon, commandes: "Touche les cloches dans l'ordre entendu (ou touches 1 à 4). Monte le son." },
+  carillon: { creer: carillon, commandes: "Touche les carrés dans l'ordre entendu (ou touches 1 à 9). Monte le son." },
 };

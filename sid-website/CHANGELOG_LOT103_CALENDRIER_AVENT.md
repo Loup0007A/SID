@@ -134,3 +134,12 @@ Sur la page du calendrier, l'encadré « Scores du jour » montre le score et
 les points de tous les joueurs de la case du jour (100 premiers, ta ligne
 en plus si tu es plus bas). Un menu permet d'afficher une autre case déjà
 ouverte. La liste se met à jour après chaque partie.
+
+## Carillon plus dur (migration 0141)
+
+Le Carillon devient une grille de carrés. À chaque manche : mélodie
+entièrement nouvelle, une note de plus (3 à la 1re manche), lecture plus
+rapide, un carré de plus (4 au départ, 20 au plus, chacun avec sa couleur,
+son symbole et sa note). Une seule fausse note permise : la manche
+recommence alors avec une autre mélodie. 25 points par note d'une mélodie
+réussie.

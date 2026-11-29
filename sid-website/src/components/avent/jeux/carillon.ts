@@ -1,77 +1,157 @@
-import { assombrir, bandeau, boite, ciel, eclaircir, Effets, flocons, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
+import { assombrir, bandeau, boite, ciel, eclaircir, Effets, etoile, flocons, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
 
 /**
- * Le Carillon : quatre cloches jouent une mélodie qui s'allonge d'une note
- * à chaque manche, et de plus en plus vite. Rejoue-la dans l'ordre (toucher
- * les cloches, ou touches 1 à 4). Manche réussie : 25 points par
- * note. Deux erreurs permises : la mélodie est alors rejouée.
+ * Le Carillon : des carrés lumineux jouent une mélodie, il faut la rejouer
+ * dans l'ordre. À chaque manche, la mélodie est entièrement nouvelle, plus
+ * longue (3 notes à la 1re manche, +1 par manche) et plus rapide, et un
+ * carré de plus s'ajoute (4 au départ, 20 au plus). 25 points par note
+ * d'une mélodie réussie. Une seule fausse note permise : la manche
+ * recommence alors avec une autre mélodie.
  */
 const L = 360;
 const H = 540;
-const NOTES = [523.25, 659.25, 783.99, 1046.5];
-const TOUCHES: Record<string, number> = { "1": 0, "2": 1, "3": 2, "4": 3, a: 0, z: 1, q: 2, s: 3 };
+const MAX_CARRES = 20;
+// Gamme pentatonique sur trois octaves : 20 notes qui sonnent bien ensemble.
+const NOTES = Array.from({ length: MAX_CARRES }, (_, i) => {
+  const penta = [0, 2, 4, 7, 9];
+  const demi = 12 * Math.floor(i / 5) + penta[i % 5];
+  return 261.63 * 2 ** (demi / 12);
+});
 // Un seul contexte audio pour toutes les parties (le navigateur en limite le nombre).
 let audio: AudioContext | null = null;
 
 type Phase = "ecoute" | "joue" | "pause" | "fin";
 
+/** Teinte HSL en « rgb(r, g, b) » (les mélanges du moteur lisent du rgb). */
+function hslRgb(h: number, s: number, l: number) {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return `rgb(${f(0)}, ${f(8)}, ${f(4)})`;
+}
+
 export const carillon: CreerJeu = ({ pal, rng }) => {
   const fx = new Effets(rng);
   const etoiles = flocons(40, L, H, rng);
-  const couleurs = [pal.accent, pal.accent2, pal.sapin, "rgb(70, 150, 220)"];
-  const cloches = [0, 1, 2, 3].map((i) => ({ x: 98 + (i % 2) * 164, y: 190 + Math.floor(i / 2) * 190, eclat: 0, balance: 0 }));
-  const melodie: number[] = [];
+  // 20 teintes bien séparées, réparties pour que deux carrés voisins diffèrent.
+  const couleurs = Array.from({ length: MAX_CARRES }, (_, i) => hslRgb((i * 137.5) % 360, 0.72, i % 2 ? 0.58 : 0.48));
+  const symboles = ["etoile", "rond", "losange", "coeur", "sapin"] as const;
+  let melodie: number[] = [];
   let phase: Phase = "pause";
   let pauseT = 1.2;
-  let lecture = 0; // indice de la note jouée par le carillon
+  let lecture = 0;
   let lectureT = 0;
-  let saisie = 0; // indice attendu du joueur
-  let vies = 2;
+  let saisie = 0;
+  let vies = 1;
   let score = 0;
   let manche = 0;
   let temps = 0;
   let message = "Écoute, puis rejoue";
   let messageT = 2;
+  const eclat = new Array<number>(MAX_CARRES).fill(0);
 
-  const ecart = () => Math.max(0.24, 0.62 * 0.95 ** manche);
+  const nbCarres = () => Math.min(MAX_CARRES, 3 + manche);
+  const longueur = () => 2 + manche;
+  const ecart = () => Math.max(0.2, 0.6 * 0.93 ** (manche - 1));
+
+  // Disposition des carrés : grille qui grandit avec leur nombre.
+  function grille(n: number) {
+    const cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+    const rangs = Math.ceil(n / cols);
+    const zoneY = 56;
+    const zoneH = H - 56 - 96;
+    const gap = 10;
+    const cote = Math.min((L - 28 - gap * (cols - 1)) / cols, (zoneH - gap * (rangs - 1)) / rangs);
+    const x0 = (L - (cote * cols + gap * (cols - 1))) / 2;
+    const y0 = zoneY + (zoneH - (cote * rangs + gap * (rangs - 1))) / 2;
+    return Array.from({ length: n }, (_, i) => {
+      const r = Math.floor(i / cols);
+      // Dernière rangée incomplète : centrée
+      const dansRang = r === rangs - 1 ? n - cols * (rangs - 1) : cols;
+      const decal = ((cols - dansRang) * (cote + gap)) / 2;
+      return { x: x0 + decal + (i % cols) * (cote + gap), y: y0 + r * (cote + gap), cote };
+    });
+  }
 
   function son(i: number) {
     try {
       if (!audio) {
-        const Ctor = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
-          ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+        const Ctor = w.AudioContext ?? w.webkitAudioContext;
         if (!Ctor) return;
         audio = new Ctor();
       }
       if (audio.state === "suspended") void audio.resume();
       const t0 = audio.currentTime;
-      for (const [mult, vol] of [[1, 0.18], [2.01, 0.06], [3.02, 0.03]] as const) {
+      for (const [mult, vol] of [[1, 0.16], [2.01, 0.05], [3.02, 0.025]] as const) {
         const o = audio.createOscillator();
         const v = audio.createGain();
         o.type = "sine";
         o.frequency.value = NOTES[i] * mult;
         v.gain.setValueAtTime(vol, t0);
-        v.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+        v.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.8);
         o.connect(v).connect(audio.destination);
         o.start(t0);
-        o.stop(t0 + 0.95);
+        o.stop(t0 + 0.85);
       }
     } catch {
       // Pas de son : le jeu reste jouable à l'œil.
     }
   }
-  function sonner(i: number) {
-    cloches[i].eclat = 1;
-    cloches[i].balance = 1;
+  function allumer(i: number) {
+    eclat[i] = 1;
     son(i);
+  }
+  // Nouvelle mélodie complète, sans la même note deux fois de suite.
+  function nouvelleMelodie() {
+    const n = nbCarres();
+    melodie = [];
+    for (let k = 0; k < longueur(); k++) {
+      let x = Math.floor(rng() * n);
+      if (k > 0 && x === melodie[k - 1]) x = (x + 1 + Math.floor(rng() * (n - 1))) % n;
+      melodie.push(x);
+    }
+    phase = "pause";
+    pauseT = 0.9;
   }
   function nouvelleManche() {
     manche++;
-    melodie.push(Math.floor(rng() * 4));
-    phase = "pause";
-    pauseT = 0.7;
+    nouvelleMelodie();
   }
   nouvelleManche();
+
+  function dessinerSymbole(g: CanvasRenderingContext2D, s: (typeof symboles)[number], x: number, y: number, r: number, c: string) {
+    g.fillStyle = c;
+    g.strokeStyle = pal.encre;
+    g.lineWidth = 1.5;
+    if (s === "etoile") etoile(g, x, y, r, r * 0.45, c, pal.encre);
+    else if (s === "rond") rond(g, pal, x, y, r * 0.75, c, { ombre: 0, trait: 1.5 });
+    else if (s === "losange") {
+      g.beginPath();
+      g.moveTo(x, y - r);
+      g.lineTo(x + r * 0.75, y);
+      g.lineTo(x, y + r);
+      g.lineTo(x - r * 0.75, y);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    } else if (s === "coeur") {
+      g.beginPath();
+      g.moveTo(x, y + r * 0.8);
+      g.bezierCurveTo(x - r * 1.2, y - r * 0.1, x - r * 0.5, y - r, x, y - r * 0.35);
+      g.bezierCurveTo(x + r * 0.5, y - r, x + r * 1.2, y - r * 0.1, x, y + r * 0.8);
+      g.fill();
+      g.stroke();
+    } else {
+      g.beginPath();
+      g.moveTo(x, y - r);
+      g.lineTo(x + r * 0.8, y + r * 0.7);
+      g.lineTo(x - r * 0.8, y + r * 0.7);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+  }
 
   const jeu = {
     largeur: L,
@@ -82,23 +162,20 @@ export const carillon: CreerJeu = ({ pal, rng }) => {
       fx.maj(dt);
       temps += dt;
       messageT -= dt;
-      for (const c of cloches) {
-        c.eclat = Math.max(0, c.eclat - dt * 2.5);
-        c.balance = Math.max(0, c.balance - dt * 1.6);
-      }
+      for (let i = 0; i < MAX_CARRES; i++) eclat[i] = Math.max(0, eclat[i] - dt * 3);
       if (jeu.fini) return;
       if (phase === "pause") {
         pauseT -= dt;
         if (pauseT <= 0) {
           phase = "ecoute";
           lecture = 0;
-          lectureT = 0.2;
+          lectureT = 0.25;
         }
       } else if (phase === "ecoute") {
         lectureT -= dt;
         if (lectureT <= 0) {
           if (lecture < melodie.length) {
-            sonner(melodie[lecture]);
+            allumer(melodie[lecture]);
             lecture++;
             lectureT = ecart();
           } else {
@@ -111,93 +188,45 @@ export const carillon: CreerJeu = ({ pal, rng }) => {
     },
     dessiner(g: CanvasRenderingContext2D) {
       ciel(g, pal, L, H, etoiles, temps);
-      // Poutre et cordes
-      boite(g, pal, 24, 66, L - 48, 18, "rgb(150, 96, 58)", { r: 6, ombre: 4 });
       g.save();
       fx.decaler(g);
-      // Cordes d'abord, cloches ensuite : les cordes du bas passent derrière.
-      g.strokeStyle = pal.encre;
-      g.lineWidth = 2.5;
-      for (const c of cloches) {
-        g.beginPath();
-        g.moveTo(c.x + (c.y > 300 ? 30 : 0), 84);
-        g.lineTo(c.x, c.y - 60);
-        g.stroke();
-      }
-      cloches.forEach((c, i) => {
+      const cases = grille(nbCarres());
+      cases.forEach((c, i) => {
+        const e = eclat[i];
         const coul = couleurs[i];
-        const ang = Math.sin(temps * 14) * 0.35 * c.balance;
-        if (c.eclat > 0) {
-          g.fillStyle = teinte(coul, 0.35 * c.eclat);
+        if (e > 0) {
+          g.fillStyle = teinte(pal.accent2, 0.35 * e);
           g.beginPath();
-          g.arc(c.x, c.y, 80 + 20 * (1 - c.eclat), 0, Math.PI * 2);
+          g.roundRect(c.x - 8 * e, c.y - 8 * e, c.cote + 16 * e, c.cote + 16 * e, 14);
           g.fill();
         }
-        g.save();
-        g.translate(c.x, c.y - 60);
-        g.rotate(ang);
-        // Battant
-        rond(g, pal, 0, 92, 10, assombrir(coul, 0.3), { ombre: 0, trait: 2 });
-        // Corps de la cloche
-        const corps = c.eclat > 0 ? eclaircir(coul, 0.35 * c.eclat) : coul;
-        g.fillStyle = pal.encre;
-        g.beginPath();
-        g.moveTo(-18 + 4, 6 + 4);
-        g.quadraticCurveTo(-24 + 4, 60 + 4, -56 + 4, 84 + 4);
-        g.lineTo(56 + 4, 84 + 4);
-        g.quadraticCurveTo(24 + 4, 60 + 4, 18 + 4, 6 + 4);
-        g.closePath();
-        g.fill();
-        const d = g.createLinearGradient(-56, 0, 56, 0);
-        d.addColorStop(0, eclaircir(corps, 0.25));
-        d.addColorStop(0.45, corps);
-        d.addColorStop(1, assombrir(corps, 0.2));
-        g.fillStyle = d;
-        g.beginPath();
-        g.moveTo(-18, 6);
-        g.quadraticCurveTo(-24, 60, -56, 84);
-        g.lineTo(56, 84);
-        g.quadraticCurveTo(24, 60, 18, 6);
-        g.closePath();
-        g.fill();
-        g.lineWidth = 3;
-        g.strokeStyle = pal.encre;
-        g.stroke();
-        boite(g, pal, -58, 80, 116, 10, assombrir(corps, 0.15), { r: 5, ombre: 0, trait: 2.5 });
-        rond(g, pal, 0, 4, 8, pal.accent2, { ombre: 0, trait: 2 });
-        g.fillStyle = "rgba(255,255,255,0.45)";
-        g.beginPath();
-        g.ellipse(-14, 40, 5, 20, 0.25, 0, Math.PI * 2);
-        g.fill();
-        // Houx
-        g.fillStyle = pal.sapin;
-        g.beginPath();
-        g.ellipse(-10, 18, 9, 4, -0.5, 0, Math.PI * 2);
-        g.ellipse(10, 18, 9, 4, 0.5, 0, Math.PI * 2);
-        g.fill();
-        rond(g, pal, 0, 17, 3.5, pal.accent, { ombre: 0, trait: 1.5 });
-        g.restore();
-        texte(g, pal, String(i + 1), c.x + 40, c.y - 40, { taille: 13, mono: true, couleur: teinte(pal.neige, 0.85) });
+        const appui = e > 0.6 ? 2 : 0;
+        boite(g, pal, c.x + appui, c.y + appui, c.cote, c.cote, e > 0 ? eclaircir(coul, 0.5 * e) : assombrir(coul, 0.25), {
+          r: Math.min(14, c.cote * 0.18),
+          ombre: 4 - appui,
+        });
+        dessinerSymbole(g, symboles[i % symboles.length], c.x + appui + c.cote / 2, c.y + appui + c.cote / 2, c.cote * 0.2, e > 0 ? pal.neige : teinte(pal.neige, 0.55));
+        if (i < 9 && c.cote > 46) texte(g, pal, String(i + 1), c.x + appui + 10, c.y + appui + 11, { taille: 10, mono: true, couleur: teinte(pal.neige, 0.85) });
       });
       fx.dessiner(g, pal);
       g.restore();
-      bandeau(g, pal, L, `${score} pts · manche ${manche}`, "");
-      for (let k = 0; k < Math.max(0, vies + 1); k++) rond(g, pal, L - 26 - k * 18, 21, 6, pal.accent, { ombre: 1, trait: 2 });
+      bandeau(g, pal, L, `${score} pts · manche ${manche}`, `${nbCarres()} carrés`);
+      for (let k = 0; k <= Math.max(0, vies); k++) if (vies >= 0) rond(g, pal, L / 2 + 50 + k * 16, 21, 5, pal.accent, { ombre: 1, trait: 2 });
       // Progression de la mélodie
       const n = melodie.length;
-      const larg = Math.min(18, (L - 60) / Math.max(n, 1));
+      const larg = Math.min(16, (L - 40) / Math.max(n, 1));
       for (let k = 0; k < n; k++) {
         const x = L / 2 - (n * larg) / 2 + k * larg + larg / 2;
         const fait = phase === "joue" ? k < saisie : phase === "ecoute" ? k < lecture : false;
-        rond(g, pal, x, H - 40, Math.min(6, larg / 2 - 1), fait ? couleurs[melodie[k]] : teinte(pal.neige, 0.3), { ombre: 0, trait: 1.5 });
+        rond(g, pal, x, H - 30, Math.min(5.5, larg / 2 - 1), fait ? pal.accent2 : teinte(pal.neige, 0.3), { ombre: 0, trait: 1.5 });
       }
-      const etat = phase === "ecoute" ? "Écoute…" : phase === "joue" ? "À toi !" : "";
-      if (etat) texte(g, pal, etat, L / 2, H - 70, { taille: 18, couleur: pal.creme, contour: true });
+      const etat = phase === "ecoute" ? `Écoute… ${n} notes` : phase === "joue" ? `À toi ! ${saisie}/${n}` : "";
+      if (etat) texte(g, pal, etat, L / 2, H - 62, { taille: 17, couleur: pal.creme, contour: true });
       if (messageT > 0) {
         g.font = `800 17px "Archivo", system-ui, sans-serif`;
         const w = (g.measureText?.(message)?.width ?? 180) + 32;
-        boite(g, pal, L / 2 - w / 2, 270, w, 36, pal.encre, { r: 18, ombre: 3, trait: 0 });
-        texte(g, pal, message, L / 2, 288, { taille: 17, couleur: pal.creme });
+        boite(g, pal, L / 2 - w / 2, 250, w, 36, pal.encre, { r: 18, ombre: 3, trait: 0 });
+        texte(g, pal, message, L / 2, 268, { taille: 17, couleur: pal.creme });
       }
       fx.voile(g, L, H);
     },
@@ -205,18 +234,23 @@ export const carillon: CreerJeu = ({ pal, rng }) => {
       if (jeu.fini || phase !== "joue") return;
       let i = -1;
       if (e.type === "down") {
-        i = cloches.findIndex((c) => Math.abs(e.x - c.x) < 70 && e.y > c.y - 70 && e.y < c.y + 50);
-      } else if (e.type === "keydown" && e.key in TOUCHES) i = TOUCHES[e.key];
+        i = grille(nbCarres()).findIndex((c) => e.x >= c.x - 4 && e.x <= c.x + c.cote + 4 && e.y >= c.y - 4 && e.y <= c.y + c.cote + 4);
+      } else if (e.type === "keydown" && /^[1-9]$/.test(e.key)) {
+        i = Number(e.key) - 1;
+        if (i >= nbCarres()) i = -1;
+      }
       if (i < 0) return;
-      sonner(i);
+      allumer(i);
       if (i === melodie[saisie]) {
         saisie++;
         if (saisie >= melodie.length) {
           const gain = 25 * melodie.length;
           score += gain;
           jeu.score = score;
-          fx.flotte(L / 2, 290, `+${gain}`, pal.accent2, 24);
-          fx.gerbe(L / 2, 290, [pal.accent, pal.accent2, pal.neige, pal.sapin], 24, 220);
+          fx.flotte(L / 2, 268, `+${gain}`, pal.accent2, 24);
+          fx.gerbe(L / 2, 268, [pal.accent, pal.accent2, pal.neige, pal.sapin], 24, 220);
+          message = nbCarres() < MAX_CARRES ? "Nouvelle mélodie, un carré de plus" : "Nouvelle mélodie";
+          messageT = 1;
           nouvelleManche();
         }
       } else {
@@ -229,10 +263,10 @@ export const carillon: CreerJeu = ({ pal, rng }) => {
           message = "Fausse note !";
           messageT = 99;
         } else {
-          message = "Fausse note, on réécoute";
+          message = "Fausse note : autre mélodie";
           messageT = 1.4;
-          phase = "pause";
-          pauseT = 1.2;
+          nouvelleMelodie();
+          pauseT = 1.3;
         }
       }
     },

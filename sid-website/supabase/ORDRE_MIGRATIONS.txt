@@ -160,6 +160,7 @@ sid/sid-website/supabase/migrations/0137_avent_jeux_entrainement.sql
 sid/sid-website/supabase/migrations/0138_avent_glouton_points.sql
 sid/sid-website/supabase/migrations/0139_avent_points_par_place.sql
 sid/sid-website/supabase/migrations/0140_avent_scores_du_jour.sql
+sid/sid-website/supabase/migrations/0141_avent_carillon_difficile.sql
 sid-map/sid-map/supabase/migrations/0107_textures.sql
 sid-map/sid-map/supabase/migrations/0108_texture_drawing.sql
 sid-map/sid-map/supabase/migrations/0109_scale_flight.sql
