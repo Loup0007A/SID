@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { MiniJeu } from "@/components/avent/MiniJeu";
 import { SalleEssai } from "@/components/avent/SalleEssai";
 import { buttonPrimary } from "@/lib/ui";

@@ -1,4 +1,5 @@
-import Link from "next/link";
+import "@/components/org/org.css";
+import Link from "@/components/Lien";
 import type { ReactNode } from "react";
 import { ProfileStyle, profileSkinClass } from "@/components/ProfileStyle";
 import { SidIcon } from "@/components/icons/SidIcon";

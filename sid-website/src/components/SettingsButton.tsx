@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { SidIcon } from "@/components/icons/SidIcon";
 
 /** Lien vers /dashboard/settings, même gabarit que NotificationBell (bouton rond, icône seule). */

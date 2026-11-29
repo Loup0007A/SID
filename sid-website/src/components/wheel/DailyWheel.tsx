@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { useTuto } from "@/components/tuto/TutoProvider";
 import { StreakMeter, WheelPanel } from "@/components/wheel/Wheel";

@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/org/org.css";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { inputClass, labelClass } from "@/lib/ui";
 import { descendantsOf, flattenOrg, kidsOf, type OrgChartNode, type OrgIndex } from "@/lib/orgChart";

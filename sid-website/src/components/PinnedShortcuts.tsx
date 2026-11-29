@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import type { NavEntry } from "@/lib/navigation";
 import { SidIcon } from "@/components/icons/SidIcon";
 

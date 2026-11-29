@@ -7,7 +7,7 @@ import { currentUser } from "@/lib/session";
 import type { Profile } from "@/types/database";
 import { RankCard } from "@/components/RankCard";
 import { ProfileStyle, profileSkinClass } from "@/components/ProfileStyle";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { loadCurrentUser, can } from "@/lib/permissions";
 import { useEquippedTitles } from "@/lib/useEquippedTitles";
 import { TitleAuraLayer, TitleBadge } from "@/components/titles/TitleVisuals";

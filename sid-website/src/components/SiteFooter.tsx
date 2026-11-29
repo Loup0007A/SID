@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { Sceau5 } from "@/components/lazy/Seals";
 import { SeasonalFooter } from "@/components/seasonal/Seasonal";
 

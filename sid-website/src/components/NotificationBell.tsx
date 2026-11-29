@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { SidIcon } from "@/components/icons/SidIcon";

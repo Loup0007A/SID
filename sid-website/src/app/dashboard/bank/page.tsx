@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { currentUser } from "@/lib/session";
 import type { Wallet, BankAccount } from "@/types/database";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import type { MyShareholding } from "@/types/business";
 import { WalletHistory } from "@/components/bank/WalletHistory";
 import { Taxes } from "@/components/bank/Taxes";

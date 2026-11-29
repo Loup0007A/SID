@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import type { Quest } from "@/types/database";

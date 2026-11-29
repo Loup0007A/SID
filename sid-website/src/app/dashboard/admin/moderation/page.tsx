@@ -10,7 +10,7 @@ import { DECOR_CHANGED_EVENT, type DecorKey, type DecorMode, type SiteDecor } fr
 import { EVENTS, EVENT_ORDER } from "@/lib/events";
 import { ElectionAdmin } from "@/components/admin/ElectionAdmin";
 import { SidIcon } from "@/components/icons/SidIcon";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { storeReveals } from "@/lib/reveals";
 import type { Reveals } from "@/lib/navigation";
 import { SiteTabs } from "@/components/admin/SiteTabs";

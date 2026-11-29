@@ -1,5 +1,5 @@
 import { createElement, Fragment } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { GLITCH, avatarKey } from "@/lib/glitch";
 import { GlitchName } from "@/components/glitch/GlitchName";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { usePathname } from "next/navigation";
 import { SidIcon } from "@/components/icons/SidIcon";
 import { TOUR, openSteps, resolveText, tipForPath, zenis } from "@/lib/tuto/content";

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { envoyerAvatar } from "@/lib/avatar";
 import { inputClass, labelClass } from "@/lib/ui";
 import { ResendConfirmation } from "@/components/ResendConfirmation";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { TERMS_VERSION } from "@/components/legal/LegalContent";
 
 
@@ -66,15 +67,11 @@ export default function RegisterPage() {
     }
 
     if (avatarFile) {
-      const ext = avatarFile.name.split(".").pop();
-      const path = `${data.user.id}/avatar.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from("avatars")
-        .upload(path, avatarFile, { upsert: true });
-
-      if (!uploadError) {
-        const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
-        await supabase.from("profiles").update({ avatar_url: pub.publicUrl }).eq("id", data.user.id);
+      try {
+        const { url } = await envoyerAvatar(supabase, data.user.id, avatarFile);
+        if (url) await supabase.from("profiles").update({ avatar_url: url }).eq("id", data.user.id);
+      } catch {
+        /* photo illisible : le dossier part sans */
       }
     }
 

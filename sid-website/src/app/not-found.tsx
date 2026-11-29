@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { Sceau3 } from "@/components/lazy/Seals";
 import { getBrand } from "@/lib/brand-server";
 

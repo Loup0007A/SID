@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { extension, reduireImage } from "@/lib/avatar";
 import type { ShopItem, ShopItemEffect } from "@/types/database";
 import type { Business } from "@/types/business";
 import { inputClass, labelClass } from "@/lib/ui";
@@ -263,9 +264,9 @@ export function BoxEditor({
     }
     const id = data as string;
     if (file) {
-      const ext = file.name.split(".").pop();
-      const path = `${id}/image.${ext}`;
-      const { error: up } = await supabase.storage.from("shop-items").upload(path, file, { upsert: true });
+      const image = await reduireImage(file).catch(() => file);
+      const path = `${id}/image.${extension(image, file.name)}`;
+      const { error: up } = await supabase.storage.from("shop-items").upload(path, image, { upsert: true, contentType: image.type || undefined, cacheControl: "31536000" });
       if (up) say(false, `Boîte enregistrée, mais l'image n'a pas pu être envoyée : ${up.message}`);
       else {
         const { data: pub } = supabase.storage.from("shop-items").getPublicUrl(path);

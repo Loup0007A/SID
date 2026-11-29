@@ -5,7 +5,7 @@ import { SkipLink } from "@/components/a11y/LabelLinker";
 import { CommandPalette, PaletteButton } from "@/components/palette/CommandPalette";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { currentUserId } from "@/lib/session";
@@ -161,6 +161,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (due("sid-run-economy", 5 * 60_000)) jobs.push(supabase.rpc("process_daily_economy"));
         // Détecteur d'activité inhabituelle (la base ne le relance pas plus d'une fois toutes les 3 min).
         if (due("sid-run-scan", 3 * 60_000)) jobs.push(supabase.rpc("maybe_run_jobs"), supabase.rpc("maybe_scan_activity_alerts"));
+        // Ancienne photo de profil trop lourde : réduite une fois pour toutes (Lot 104).
+        if (profile.avatar_url && !profile.sandbox_expires_at && !profile.avatar_url.includes("?v="))
+          jobs.push(import("@/lib/avatar").then((m) => m.alleger(supabase, profile.id, profile.avatar_url)));
         if (can(permissions, "manage_users") && !profile.sandbox_expires_at) {
           jobs.push(
             supabase.rpc("count_open_alerts").then(({ data: n }) => {

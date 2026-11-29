@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/org/org.css";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { loadCurrentUser, can } from "@/lib/permissions";

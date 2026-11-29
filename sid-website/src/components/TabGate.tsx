@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { isTabHidden } from "@/lib/brand";
 import { SidIcon } from "@/components/icons/SidIcon";
 

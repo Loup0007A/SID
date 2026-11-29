@@ -1,8 +1,10 @@
 "use client";
 
+import "./chat.css";
+
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
 import { currentUser } from "@/lib/session";

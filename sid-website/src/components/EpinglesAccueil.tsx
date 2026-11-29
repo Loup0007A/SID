@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { ICONES_KIND, useEpingles, type Epingle } from "@/components/Epingles";
 import { NOMS_SITES } from "@/components/RechercheCommune";
 

@@ -5,7 +5,7 @@ import "./holidays.css";
 import "./grande-chasse.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { useSiteDecor } from "@/components/seasonal/siteDecor";
 import { Brasombre, Fang, HuntHorn, Pennant } from "@/components/seasonal/chasseArt";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { useState } from "react";
 import { useTuto } from "@/components/tuto/TutoProvider";
 import { SidIcon } from "@/components/icons/SidIcon";

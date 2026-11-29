@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { LivretCover, LivretSpread, METALS, RingArt, acteNo, metalLabel, type Metal, type Person, type Union } from "@/components/wedding/Livret";
 

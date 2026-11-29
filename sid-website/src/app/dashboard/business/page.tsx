@@ -13,7 +13,7 @@ import { MyWithdrawals } from "@/components/bank/Withdrawals";
 import { WeekRevenue, type BusinessWeek } from "@/components/business/WeekRevenue";
 import { Expenses } from "@/components/business/Expenses";
 import { Taxes } from "@/components/bank/Taxes";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { PROFILE_PUBLIC_COLUMNS } from "@/lib/profileColumns";
 
 const FREQUENCY_LABELS: Record<SalaryFrequency, string> = {

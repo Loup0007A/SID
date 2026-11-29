@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { PRESENCE_PINGED_EVENT, activityOf, sinceLabel, type OnlineMember } from "@/lib/presence";
 import { SidIcon } from "@/components/icons/SidIcon";
@@ -13,7 +13,7 @@ const FIRST = 6;
 function Avatar({ m }: { m: OnlineMember }) {
   if (m.avatar_url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={m.avatar_url} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />;
+    return <img src={m.avatar_url} alt="" loading="lazy" decoding="async" className="h-8 w-8 shrink-0 rounded-full object-cover" />;
   }
   return (
     <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-sm uppercase text-paper/80">

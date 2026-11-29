@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/org/org.css";
+
 import { useEffect, useRef } from "react";
 import { SidIcon } from "@/components/icons/SidIcon";
 import { OrgCard } from "@/components/org/OrgCard";

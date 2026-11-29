@@ -56,8 +56,8 @@ export default async function RootLayout({
         {/* PageSpeed (Lot 65) : les polices du premier affichage arrivent en
             même temps que la feuille de style au lieu d'après elle, et la
             connexion à Supabase est ouverte d'avance. */}
-        <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
-        <link rel="preload" href="/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/archivo-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preconnect" href={getSupabaseEnv().url} crossOrigin="" />
         {/* Nécessaires pour qu'iOS propose "Sur l'écran d'accueil" et
             traite le site comme une app installée (condition posée par

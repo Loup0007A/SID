@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { SidIcon } from "@/components/icons/SidIcon";
 import type { IconName } from "@/components/icons/sidIcons";

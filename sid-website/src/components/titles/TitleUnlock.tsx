@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { POWERS, TITLE_BY_ID, TITLES_CHANGED_EVENT, isTitleId, roman, type TitleId } from "@/lib/titles";
 import { TitleAuraLayer } from "@/components/titles/TitleVisuals";

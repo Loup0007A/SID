@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createPublicClient } from "@/lib/supabase/public";
 import { QuestCard } from "@/components/QuestCard";
 import type { Quest } from "@/types/database";

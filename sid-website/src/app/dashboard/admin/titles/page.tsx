@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { sourceObtention } from "@/lib/cachet";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import { POWERS, TITLES, TITLE_BY_ID, isTitleId, roman, type TitleId, type TrollPower } from "@/lib/titles";
 import { inputClass } from "@/lib/ui";

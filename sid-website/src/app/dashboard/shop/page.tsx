@@ -1,7 +1,8 @@
 "use client";
 
+import { extension, reduireImage } from "@/lib/avatar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
 import { currentUserId } from "@/lib/session";
@@ -1381,13 +1382,13 @@ function NewSingleItemForm({
       return say(false, `Échec de la création : ${error.message}`);
     }
     if (item && file) {
-      const ext = file.name.split(".").pop();
-      const path = `${item.id}/image.${ext}`;
-      const { error: up } = await supabase.storage.from("shop-items").upload(path, file, { upsert: true });
+      const image = await reduireImage(file).catch(() => file);
+      const path = `${item.id}/image.${extension(image, file.name)}`;
+      const { error: up } = await supabase.storage.from("shop-items").upload(path, image, { upsert: true, contentType: image.type || undefined, cacheControl: "31536000" });
       if (up) say(false, `Objet créé, mais l'image n'a pas pu être envoyée : ${up.message}`);
       else {
         const { data: pub } = supabase.storage.from("shop-items").getPublicUrl(path);
-        await supabase.from("shop_items").update({ image_url: pub.publicUrl }).eq("id", item.id);
+        await supabase.from("shop_items").update({ image_url: `${pub.publicUrl}?v=${Date.now()}` }).eq("id", item.id);
       }
     }
     setBusy(false);

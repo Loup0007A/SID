@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types/database";
 import { ProfileStyle, profileSkinClass } from "@/components/ProfileStyle";

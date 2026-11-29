@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { envoyerAvatar } from "@/lib/avatar";
 import { currentUser } from "@/lib/session";
 import type { Profile } from "@/types/database";
 import { inputClass, labelClass } from "@/lib/ui";
 import { RankCard } from "@/components/RankCard";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { BirthdaySetting } from "@/components/lazy/Seals";
 import { TitleAuraLayer, TitleBadge } from "@/components/titles/TitleVisuals";
 import { useEquippedTitles } from "@/lib/useEquippedTitles";
@@ -79,18 +80,22 @@ export default function ProfilePage() {
     setAvatarUploading(true);
     setAvatarMessage(null);
 
-    const ext = avatarFile.name.split(".").pop();
-    const path = `${profile.id}/avatar.${ext}`;
-    const { error: uploadError } = await supabase.storage.from("avatars").upload(path, avatarFile, { upsert: true });
-
-    if (uploadError) {
-      setAvatarMessage(`Échec de l'envoi : ${uploadError.message}`);
+    let url: string | null = null;
+    try {
+      const r = await envoyerAvatar(supabase, profile.id, avatarFile);
+      if (r.error) {
+        setAvatarMessage(`Échec de l'envoi : ${r.error.message}`);
+        setAvatarUploading(false);
+        return;
+      }
+      url = r.url;
+    } catch {
+      setAvatarMessage("Cette image n'a pas pu être lue. Essaie une photo en JPEG ou PNG.");
       setAvatarUploading(false);
       return;
     }
 
-    const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
-    const { error: updateError } = await supabase.from("profiles").update({ avatar_url: pub.publicUrl }).eq("id", profile.id);
+    const { error: updateError } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", profile.id);
 
     setAvatarUploading(false);
     if (updateError) {
@@ -98,7 +103,7 @@ export default function ProfilePage() {
       return;
     }
 
-    update("avatar_url", pub.publicUrl);
+    update("avatar_url", url);
     setAvatarFile(null);
     setAvatarMessage("Photo de profil mise à jour.");
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Lien";
 import { useParams } from "next/navigation";
 import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
