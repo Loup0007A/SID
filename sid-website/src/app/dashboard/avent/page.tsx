@@ -118,6 +118,7 @@ export default function AventPage() {
         </section>
 
         <aside className="min-w-0 space-y-6">
+          <ScoresDuJour etat={etat} />
           {avantages.length > 0 && (
             <section className="glass-card space-y-2 p-4">
               <h2 className="font-display text-lg uppercase">Tes avantages</h2>
@@ -433,3 +434,72 @@ function Chiffre({ titre, valeur }: { titre: string; valeur: number | string }) 
   );
 }
 
+/** Scores de tous les joueurs sur la case du jour (ou une autre case ouverte). */
+function ScoresDuJour({ etat }: { etat: AventEtat }) {
+  const supabase = useMemo(() => createClient(), []);
+  const ouvertes = etat.cases.filter((c) => c.jeu && c.ouvre_le <= etat.aujourdhui);
+  const parDefaut = ouvertes.find((c) => c.ouvre_le === etat.aujourdhui) ?? ouvertes[ouvertes.length - 1] ?? null;
+  const [jour, setJour] = useState<number | null>(parDefaut?.jour ?? null);
+  const [lignes, setLignes] = useState<Podium[] | null>(null);
+
+  useEffect(() => {
+    if (jour === null) return;
+    let annule = false;
+    supabase.rpc("avent_case_scores", { p_jour: jour, p_limite: 100 }).then(({ data }) => {
+      if (!annule) setLignes((data as Podium[]) ?? []);
+    });
+    return () => {
+      annule = true;
+    };
+    // etat change après chaque partie : la liste se recharge
+  }, [supabase, jour, etat]);
+
+  if (!parDefaut || jour === null) return null;
+  const c = etat.cases.find((k) => k.jour === jour);
+  return (
+    <section className="glass-card space-y-3 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg uppercase">{jour === parDefaut.jour && parDefaut.ouvre_le === etat.aujourdhui ? "Scores du jour" : "Scores"}</h2>
+        {ouvertes.length > 1 && (
+          <select
+            aria-label="Case affichée"
+            value={jour}
+            onChange={(e) => setJour(Number(e.target.value))}
+            className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 font-body text-xs text-paper"
+          >
+            {ouvertes.map((k) => (
+              <option key={k.jour} value={k.jour}>
+                Case {k.jour}
+                {k.ouvre_le === etat.aujourdhui ? " (aujourd'hui)" : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <p className="font-body text-xs text-paper/85">
+        Case {jour} : {c?.nom}
+      </p>
+      {lignes === null ? (
+        <p className="font-body text-sm text-paper/80">Chargement…</p>
+      ) : lignes.length === 0 ? (
+        <p className="font-body text-sm text-paper/85">Personne n&apos;a encore marqué de points sur cette case.</p>
+      ) : (
+        <ol className="max-h-80 space-y-0.5 overflow-y-auto pr-1 font-body text-sm">
+          {lignes.map((l) => (
+            <li
+              key={`${l.rang}-${l.nickname}`}
+              className={clsx("grid grid-cols-[2.2rem_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded px-1.5 py-0.5", l.moi ? "bg-accent/20 text-paper" : "text-paper/90")}
+            >
+              <span className="font-mono text-xs">{place(l.rang)}</span>
+              <span className="min-w-0 break-words">{l.nickname}</span>
+              <span className="font-mono text-xs">
+                {l.score.toLocaleString("fr-FR")}
+                {l.points !== undefined && <span className="ml-2 text-paper/80">+{l.points}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

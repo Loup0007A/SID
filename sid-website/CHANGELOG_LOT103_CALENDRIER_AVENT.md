@@ -127,3 +127,10 @@ jour s'ajoute ; il passe de 100 à 10 s'il était resté à sa valeur
 d'origine. Le classement de l'événement additionne les cases ; les
 récompenses restent distribuées à la clôture. La fenêtre d'une case montre
 ta place et les points de chaque place du podium.
+
+## Scores du jour (migration 0140)
+
+Sur la page du calendrier, l'encadré « Scores du jour » montre le score et
+les points de tous les joueurs de la case du jour (100 premiers, ta ligne
+en plus si tu es plus bas). Un menu permet d'afficher une autre case déjà
+ouverte. La liste se met à jour après chaque partie.
