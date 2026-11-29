@@ -602,3 +602,41 @@ export function bille(g: CanvasRenderingContext2D, pal: Palette, x: number, y: n
   g.stroke();
   reflet(g, x, y, r);
 }
+
+// ---------------------------------------------------------------------
+// Son : un seul contexte audio pour tous les jeux (le navigateur en limite
+// le nombre). Sans son disponible, rien ne se passe.
+// ---------------------------------------------------------------------
+let contexteAudio: AudioContext | null = null;
+
+/** Note de clochette (fondamentale + deux harmoniques qui s'éteignent). */
+export function note(freq: number, duree = 0.8, volume = 0.16) {
+  try {
+    if (typeof window === "undefined") return;
+    if (!contexteAudio) {
+      const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+      const Ctor = w.AudioContext ?? w.webkitAudioContext;
+      if (!Ctor) return;
+      contexteAudio = new Ctor();
+    }
+    const a = contexteAudio;
+    if (a.state === "suspended") void a.resume();
+    const t0 = a.currentTime;
+    for (const [mult, vol] of [[1, volume], [2.01, volume * 0.32], [3.02, volume * 0.15]] as const) {
+      const o = a.createOscillator();
+      const v = a.createGain();
+      o.type = "sine";
+      o.frequency.value = freq * mult;
+      v.gain.setValueAtTime(vol, t0);
+      v.gain.exponentialRampToValueAtTime(0.0001, t0 + duree);
+      o.connect(v).connect(a.destination);
+      o.start(t0);
+      o.stop(t0 + duree + 0.05);
+    }
+  } catch {
+    // Pas de son : le jeu reste jouable à l'œil.
+  }
+}
+
+/** Gamme pentatonique (do) : n-ième note à partir du do médian. */
+export const pentatonique = (n: number) => 261.63 * 2 ** ((12 * Math.floor(n / 5) + [0, 2, 4, 7, 9][((n % 5) + 5) % 5]) / 12);

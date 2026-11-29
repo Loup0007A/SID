@@ -1,4 +1,4 @@
-import { assombrir, bandeau, boite, ciel, eclaircir, Effets, etoile, flocons, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
+import { assombrir, bandeau, boite, ciel, eclaircir, Effets, etoile, flocons, note, pentatonique, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
 
 /**
  * Le Carillon : des carrés lumineux jouent une mélodie, il faut la rejouer
@@ -12,13 +12,7 @@ const L = 360;
 const H = 540;
 const MAX_CARRES = 20;
 // Gamme pentatonique sur trois octaves : 20 notes qui sonnent bien ensemble.
-const NOTES = Array.from({ length: MAX_CARRES }, (_, i) => {
-  const penta = [0, 2, 4, 7, 9];
-  const demi = 12 * Math.floor(i / 5) + penta[i % 5];
-  return 261.63 * 2 ** (demi / 12);
-});
-// Un seul contexte audio pour toutes les parties (le navigateur en limite le nombre).
-let audio: AudioContext | null = null;
+const NOTES = Array.from({ length: MAX_CARRES }, (_, i) => pentatonique(i));
 
 type Phase = "ecoute" | "joue" | "pause" | "fin";
 
@@ -74,29 +68,7 @@ export const carillon: CreerJeu = ({ pal, rng }) => {
   }
 
   function son(i: number) {
-    try {
-      if (!audio) {
-        const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
-        const Ctor = w.AudioContext ?? w.webkitAudioContext;
-        if (!Ctor) return;
-        audio = new Ctor();
-      }
-      if (audio.state === "suspended") void audio.resume();
-      const t0 = audio.currentTime;
-      for (const [mult, vol] of [[1, 0.16], [2.01, 0.05], [3.02, 0.025]] as const) {
-        const o = audio.createOscillator();
-        const v = audio.createGain();
-        o.type = "sine";
-        o.frequency.value = NOTES[i] * mult;
-        v.gain.setValueAtTime(vol, t0);
-        v.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.8);
-        o.connect(v).connect(audio.destination);
-        o.start(t0);
-        o.stop(t0 + 0.85);
-      }
-    } catch {
-      // Pas de son : le jeu reste jouable à l'œil.
-    }
+    note(NOTES[i], 0.8, 0.16);
   }
   function allumer(i: number) {
     eclat[i] = 1;

@@ -143,3 +143,29 @@ rapide, un carré de plus (4 au départ, 20 au plus, chacun avec sa couleur,
 son symbole et sa note). Une seule fausse note permise : la manche
 recommence alors avec une autre mélodie. 25 points par note d'une mélodie
 réussie.
+
+## Cinq jeux de plus et cheminée revue (migration 0142)
+
+Cases 12 à 16 :
+
+- **La Couronne de l'avent** (12) : lancer des boules sur une couronne qui
+  tourne sans toucher celles déjà accrochées. Niveaux de plus en plus
+  rapides, rotation variable puis inversée, boules déjà posées, sucres
+  d'orge à décrocher (+25), bonus de 50 × niveau.
+- **Le Renne volant** (13) : passer entre cheminées et stalactites. 10 par
+  passage, 5 par étoile ; ça accélère et se resserre.
+- **La Hotte du Père Noël** (14) : attraper cadeaux (10) et étoiles (30),
+  éviter le charbon (3 vies). Série ×2 dès 10, ×3 dès 25.
+- **Les Friandises de Noël** (15) : alignements de 3 sur 90 s, cascades
+  multiplicatrices, mélange automatique quand plus aucun coup n'existe.
+- **La Chorale des lutins** (16) : notes sur 4 couloirs (D F J K), Parfait
+  20 / Bien 10 × série (jusqu'à ×4), concert de 2 minutes, 300 points par
+  vie restante.
+
+Livraison par la cheminée : ombre de visée en pointillés (dorée quand le
+cadeau tombera dans la cheminée), le cadeau doit franchir le rebord
+(toit ou flanc : −10), +25 en plein centre, maisons illuminées à points
+doubles, décor redessiné. Le moteur gagne de petits sons (`note`).
+
+Les plafonds anti-triche des six jeux sont mis à jour ; une entrée de
+devlog annonce les nouveautés.
