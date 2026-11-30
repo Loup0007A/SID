@@ -39,7 +39,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "du 10 au 14 février",
     color: "#ff7aa8",
     description:
-      "Dossier : fond rose à cœurs, cœurs qui montent, guirlande de cœurs, Cupidon qui passe, lettre d'amour du pied de page. Carte et wiki : guirlande de cœurs, Cupidon, cœurs sur les vagues.",
+      "Dossier : roseraie au soir (lumières floues, pétales de rose qui tombent), cœurs qui montent, guirlande de cœurs, Cupidon qui passe, lettre d'amour du pied de page. Carte et wiki : guirlande de cœurs, Cupidon, cœurs sur les vagues.",
   },
   {
     key: "poisson_avril",
@@ -49,7 +49,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "le 1er avril",
     color: "#7fd8ff",
     description:
-      "Dossier : fond turquoise à poissons et bulles, bulles qui montent, poissons en papier qui nagent, guirlande de poissons, un poisson collé sur le « S.I.D. », blagues du pied de page. Carte et wiki : poissons en papier, sceau-poisson.",
+      "Dossier : sous la mer (rayons de soleil, algues, banc de poissons), bulles qui montent, poissons en papier qui nagent, guirlande de poissons, un poisson collé sur le « S.I.D. », blagues du pied de page. Carte et wiki : poissons en papier, sceau-poisson.",
   },
   {
     key: "paques",
@@ -59,7 +59,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "du Vendredi saint au lundi de Pâques",
     color: "#ffd86b",
     description:
-      "Dossier : fond vert à œufs et fleurs, feuilles qui tombent, cloches qui reviennent de Rome, guirlande d'œufs, œuf qui éclot au pied de page. Carte et wiki : cloches, œufs sur les vagues.",
+      "Dossier : matin de printemps (nuages, clocher, prairie fleurie et œufs cachés), pétales de cerisier, cloches qui reviennent de Rome, guirlande d'œufs, œuf qui éclot au pied de page. Carte et wiki : cloches, œufs sur les vagues.",
   },
   {
     key: "premier_mai",
@@ -69,7 +69,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "le 1er mai",
     color: "#b7f5c9",
     description:
-      "Dossier : fond vert à muguet, clochettes qui tombent, guirlande de clochettes, pigeon porte-bonheur, brin de muguet au pied de page. Carte et wiki : guirlande de muguet, brins sur les vagues.",
+      "Dossier : sous-bois (troncs dans la brume, rais de lumière, muguet, pollen), clochettes qui tombent, guirlande de clochettes, pigeon porte-bonheur, brin de muguet au pied de page. Carte et wiki : guirlande de muguet, brins sur les vagues.",
   },
   {
     key: "fete_musique",
@@ -79,7 +79,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "le 21 juin",
     color: "#c9a6ff",
     description:
-      "Dossier : fond violet à notes et disques, notes qui montent, guirlande de notes, guitare au pied de page. Carte et wiki : notes, guirlande, projecteurs.",
+      "Dossier : concert de nuit (projecteurs qui balaient, foule, ville), notes qui montent, guirlande de notes, guitare au pied de page. Carte et wiki : notes, guirlande, projecteurs.",
   },
   {
     key: "quatorze_juillet",
@@ -89,7 +89,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "les 13 et 14 juillet",
     color: "#7fb2ff",
     description:
-      "Dossier : fond bleu nuit à feux d'artifice, étincelles qui tombent, fanions bleu-blanc-rouge, Patrouille de France, fusée au pied de page. Carte et wiki : fanions, Patrouille de France, feux d'artifice.",
+      "Dossier : feu d'artifice sur Paris (tour Eiffel illuminée, reflets sur la Seine), fanions bleu-blanc-rouge, Patrouille de France, fusée au pied de page. Carte et wiki : fanions, Patrouille de France, feux d'artifice.",
   },
   {
     key: "armistice",
@@ -99,7 +99,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "le 11 novembre",
     color: "#9db7e8",
     description:
-      "Sobre : fond kaki à bleuets et coquelicots, pétales qui tombent, colombe, bleuet du souvenir au pied de page (un court texte). Carte et wiki : bleuets et colombe.",
+      "Sobre : ciel couvert, monument au loin, champ de coquelicots et de bleuets, quelques pétales, colombe, bleuet du souvenir au pied de page (un court texte). Carte et wiki : bleuets et colombe.",
   },
   {
     key: "grande_chasse",
@@ -109,7 +109,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "du 9 au 15 mars",
     color: "#ffb35c",
     description:
-      "Semaine des chasseurs : fond rouge braise à griffures et flammes, braises qui montent, Brasombre (la wyverne des cendres) qui survole la page avec son ombre, fanions de chasse, cor au pied de page, tableau de chasse sur l'accueil. Carte et wiki : fanions, survol, braises, « proie du jour » sur le wiki.",
+      "Semaine des chasseurs : terres brûlées au pied d'un volcan (fumée, coulées de lave), braises qui montent, Brasombre (la wyverne des cendres) qui survole la page avec son ombre, fanions de chasse, cor au pied de page, tableau de chasse sur l'accueil. Carte et wiki : fanions, survol, braises, « proie du jour » sur le wiki.",
   },
   {
     key: "election",
@@ -119,7 +119,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "du début à la fin réglés ci-dessous",
     color: "#f0c27a",
     description:
-      "Dossier : fond pourpre à étoiles, cocardes et bulletins, confettis, fanions pourpre et or, compte à rebours sur l'accueil, puis la cérémonie de proclamation (une fois pour chaque membre) et le portrait du nouveau Dictateur. Carte et wiki : fanions et confettis. Variante « par la force » (coup d'État, secrète jusqu'à la proclamation) : fond rouge sang à panneaux d'alerte, alarme sur les bords, bande d'alerte sous la barre du haut, cérémonie de coup d'État ; l'annonce envoyée à tous devient une alerte. L'élu reçoit le titre « Dictateur », aucun grade, dans les deux cas.",
+      "Dossier : salle d'apparat (rideaux de velours, colonnes, lustre, poursuite), confettis, fanions pourpre et or, compte à rebours sur l'accueil, puis la cérémonie de proclamation (une fois pour chaque membre) et le portrait du nouveau Dictateur. Carte et wiki : fanions et confettis. Variante « par la force » (coup d'État, secrète jusqu'à la proclamation) : ville en état de siège (projecteurs, gyrophares, cendres), alarme sur les bords, bande d'alerte sous la barre du haut, cérémonie de coup d'État ; l'annonce envoyée à tous devient une alerte. L'élu reçoit le titre « Dictateur », aucun grade, dans les deux cas.",
   },
   {
     key: "halloween",
@@ -129,7 +129,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "du 15 octobre au 2 novembre",
     color: "#ff9a3c",
     description:
-      "Dossier : fond orange à chauves-souris, lunes et citrouilles, chauves-souris qui tombent et qui passent, toile d'araignée, citrouille du pied de page. Carte : toile, chauves-souris, sceau en citrouille, bords teintés. Wiki : lune, citrouilles sur les vagues, mer orangée.",
+      "Dossier : lune des moissons, manoir, cimetière et citrouilles qui vacillent, brume, feuilles mortes, chauves-souris qui passent, toile d'araignée, citrouille du pied de page. Carte : toile, chauves-souris, sceau en citrouille, bords teintés. Wiki : lune, citrouilles sur les vagues, mer orangée.",
   },
   {
     key: "noel",
@@ -139,7 +139,7 @@ export const EVENT_LIST: EventInfo[] = [
     period: "du 1er décembre au 6 janvier",
     color: "#9fe3cf",
     description:
-      "Dossier : fond rouge à flocons, étoiles et boules, neige qui tombe, guirlande sous la barre du haut, traîneau, cadeau du pied de page. Carte : guirlande, givre sur les bords, sceau en sapin, traîneau. Wiki : neige, étoile, mer givrée, cadeaux sur les vagues.",
+      "Dossier : crépuscule d'hiver (sommets rosis, village allumé, fumée des cheminées), neige en trois profondeurs, guirlande sous la barre du haut, traîneau, cadeau du pied de page. Carte : guirlande, givre sur les bords, sceau en sapin, traîneau. Wiki : neige, étoile, mer givrée, cadeaux sur les vagues.",
   },
 ];
 

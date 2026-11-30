@@ -161,6 +161,16 @@ body::before {
 @media (max-width: 640px) { .fond-particules i:nth-child(2n) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .fond-particules { display: none; } }
 
+/* Atmosphère des événements (Lot 105, <Atmosphere />) : scène peinte et
+   particules en profondeur derrière la page. Une fois prête, elle remplace
+   le motif plat et les particules CSS du thème. */
+.atmo-couche { position: fixed; left: 0; right: 0; top: 0; height: 100lvh; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 0.9s ease; contain: strict; }
+.atmo-couche canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.atmo-couche.atmo-pret { opacity: 1; }
+html.atmo body::before { background: none; }
+html.atmo .fond-particules { display: none; }
+:root.sombre .atmo-couche { filter: brightness(0.42) saturate(0.85); }
+
 /* Titres : un peu plus gras et serrés que le texte. */
 .font-display { font-variation-settings: "wght" 780, "wdth" 82; letter-spacing: 0.01em; text-shadow: var(--titre-ombre); }
 /* Grands titres de page, posés sur le fond : un contour en plus. */

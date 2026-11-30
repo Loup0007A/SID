@@ -10,6 +10,7 @@ import { LabelLinker } from "@/components/a11y/LabelLinker";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { getBrand, getFondTheme, getGlitched } from "@/lib/brand-server";
 import { FondParticules } from "@/components/fond/FondParticules";
+import { Atmosphere } from "@/components/fond/Atmosphere";
 import { FondThemeSync } from "@/components/fond/FondThemeSync";
 import { GlitchSync } from "@/components/glitch/GlitchSync";
 import { brandify } from "@/lib/brand";
@@ -70,6 +71,7 @@ export default async function RootLayout({
       </head>
       <body className="font-body">
         <FondParticules />
+        <Atmosphere />
         <FondThemeSync />
         <BrandProvider brand={brand} glitched={glitched}>
           {children}
