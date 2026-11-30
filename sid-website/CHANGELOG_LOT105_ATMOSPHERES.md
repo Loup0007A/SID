@@ -11,7 +11,7 @@ Cupidon, Brasombre, cérémonie de l'élection…) restent par-dessus.
 
 | Événement | Scène |
 | --- | --- |
-| Noël | Crépuscule d'hiver : sommets rosis (ombres sur les faces), village allumé dont les cheminées fument, grands sapins enneigés ; neige en trois profondeurs |
+| Noël | Crépuscule d'hiver : sommets rosis (ombres sur les faces), nuages effilés éclairés par en dessous ; village autour de son église (vitraux, clocher), maisons aux toits chargés de neige dont les cheminées fument et où un feu danse derrière certaines fenêtres ; grand sapin de la place aux guirlandes qui clignotent et à l'étoile qui pulse, réverbères ; étang gelé qui reflète les lumières ; étoile du berger, étoiles qui scintillent, étoile filante de temps en temps ; neige en trois profondeurs qui scintille au sol |
 | Halloween | Lune des moissons voilée de nuages, manoir, cimetière, citrouilles dont la bougie vacille ; brume qui rampe, feuilles mortes |
 | Saint-Valentin | Roseraie au soir, lumières floues, toits dans la brume rose ; pétales de rose qui tournoient, cœurs flous |
 | Poisson d'avril | Sous la mer : rayons de soleil qui ondulent, algues, récif ; bulles, plancton, banc de poissons de passage |

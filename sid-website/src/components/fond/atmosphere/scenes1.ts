@@ -42,15 +42,140 @@ export const nb = (c: Ctx, n: number) => Math.round(n * (c.mobile ? 0.45 : 1) * 
 
 /* ======================================================================
    Noël : crépuscule d'hiver. Le ciel rougeoie derrière les sommets
-   enneigés (alpenglow), un village s'allume dans la forêt, la neige tombe
-   en trois profondeurs.
+   enneigés (alpenglow) ; au creux du vallon, un village s'allume autour de
+   son église et de son grand sapin illuminé, un étang gelé reflète les
+   lumières. L'étoile du berger, des étoiles qui scintillent, parfois une
+   étoile filante ; la neige tombe en trois profondeurs et scintille au sol.
    ====================================================================== */
+type Lumiere = { x: number; y: number; c: string; ph: number; f: number };
+
+function maison(g: G, x: number, y: number, L: number, H: number, u: number, r: Rng, lumieres: Lumiere[], cheminees: [number, number][]) {
+  const toit = L * entre(r, 0.42, 0.56);
+  const mur = "#2b1024";
+  g.fillStyle = mur;
+  g.fillRect(x - L / 2, y - H, L, H);
+  g.beginPath();
+  g.moveTo(x - L / 2 - 4 * u, y - H);
+  g.lineTo(x, y - H - toit);
+  g.lineTo(x + L / 2 + 4 * u, y - H);
+  g.fill();
+  // Cheminée, puis neige épaisse sur le toit (bourrelet qui déborde)
+  const cx = x + L * entre(r, 0.12, 0.3);
+  g.fillRect(cx - 2.5 * u, y - H - toit * 0.85, 5 * u, toit * 0.55);
+  cheminees.push([cx, y - H - toit * 0.88]);
+  g.fillStyle = "#f6e6ee";
+  g.beginPath();
+  g.moveTo(x - L / 2 - 5 * u, y - H + 1 * u);
+  g.lineTo(x, y - H - toit - 2 * u);
+  g.lineTo(x + L / 2 + 5 * u, y - H + 1 * u);
+  g.quadraticCurveTo(x + L / 2 + 6 * u, y - H + 5 * u, x + L / 2 + 1 * u, y - H + 4 * u);
+  g.lineTo(x, y - H - toit + 6 * u);
+  g.lineTo(x - L / 2 - 1 * u, y - H + 4 * u);
+  g.quadraticCurveTo(x - L / 2 - 6 * u, y - H + 5 * u, x - L / 2 - 5 * u, y - H + 1 * u);
+  g.fill();
+  g.fillRect(cx - 3.5 * u, y - H - toit * 0.88, 7 * u, 2.5 * u);
+  // Fenêtres : chaudes, à croisillons ; certaines éteintes
+  const etages = H > L * 0.75 ? 2 : 1;
+  for (let e = 0; e < etages; e++) {
+    for (const fx of [-0.24, 0.24]) {
+      const wx = x + fx * L;
+      const wy = y - H * (etages === 2 ? (e ? 0.75 : 0.35) : 0.5);
+      const ws = Math.max(4, L * 0.17);
+      if (r() < 0.2) {
+        g.fillStyle = "#4a2238";
+        g.fillRect(wx - ws / 2, wy - ws / 2, ws, ws);
+        continue;
+      }
+      halo(g, wx, wy, ws * 2.6, "#ffb44a", 0.45);
+      g.fillStyle = "#ffd77a";
+      g.fillRect(wx - ws / 2, wy - ws / 2, ws, ws);
+      g.fillStyle = mur;
+      g.fillRect(wx - 0.6, wy - ws / 2, 1.2, ws);
+      g.fillRect(wx - ws / 2, wy - 0.6, ws, 1.2);
+      lumieres.push({ x: wx, y: wy, c: "#ffc25a", ph: r() * 6, f: r() < 0.3 ? entre(r, 6, 11) : 0 });
+    }
+  }
+  // Porte et lumière répandue sur la neige
+  g.fillStyle = "#1c0818";
+  g.fillRect(x - L * 0.08, y - H * 0.42, L * 0.16, H * 0.42);
+  halo(g, x, y + 3 * u, L * 0.7, "#ffb066", 0.16);
+}
+
+function eglise(g: G, x: number, y: number, u: number, lumieres: Lumiere[]) {
+  const mur = "#2a0f22";
+  g.fillStyle = mur;
+  // Nef
+  g.fillRect(x - 34 * u, y - 30 * u, 52 * u, 30 * u);
+  g.beginPath();
+  g.moveTo(x - 38 * u, y - 30 * u);
+  g.lineTo(x - 8 * u, y - 50 * u);
+  g.lineTo(x + 22 * u, y - 30 * u);
+  g.fill();
+  // Clocher et flèche
+  g.fillRect(x + 14 * u, y - 70 * u, 20 * u, 70 * u);
+  g.beginPath();
+  g.moveTo(x + 11 * u, y - 70 * u);
+  g.lineTo(x + 24 * u, y - 112 * u);
+  g.lineTo(x + 37 * u, y - 70 * u);
+  g.fill();
+  g.fillRect(x + 23.2 * u, y - 122 * u, 1.6 * u, 12 * u);
+  g.fillRect(x + 20 * u, y - 118 * u, 8 * u, 1.6 * u);
+  // Neige sur les toits
+  g.fillStyle = "#f6e6ee";
+  g.beginPath();
+  g.moveTo(x - 38 * u, y - 29 * u);
+  g.lineTo(x - 8 * u, y - 51 * u);
+  g.lineTo(x + 14 * u, y - 35 * u);
+  g.lineTo(x - 8 * u, y - 46 * u);
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.moveTo(x + 11 * u, y - 69 * u);
+  g.lineTo(x + 24 * u, y - 112 * u);
+  g.lineTo(x + 20 * u, y - 82 * u);
+  g.closePath();
+  g.fill();
+  // Rosace et vitraux allumés, abat-son du clocher
+  halo(g, x - 8 * u, y - 38 * u, 22 * u, "#ffcf6a", 0.45);
+  g.fillStyle = "#ffd98a";
+  g.beginPath();
+  g.arc(x - 8 * u, y - 38 * u, 4.5 * u, 0, Math.PI * 2);
+  g.fill();
+  for (const vx of [-24, -8, 8]) {
+    g.fillStyle = "#ffc86a";
+    g.beginPath();
+    g.moveTo(x + vx * u - 3 * u, y - 6 * u);
+    g.lineTo(x + vx * u - 3 * u, y - 18 * u);
+    g.arc(x + vx * u, y - 18 * u, 3 * u, Math.PI, 0);
+    g.lineTo(x + vx * u + 3 * u, y - 6 * u);
+    g.fill();
+    lumieres.push({ x: x + vx * u, y: y - 13 * u, c: "#ffc86a", ph: vx, f: 0 });
+  }
+  halo(g, x + 24 * u, y - 56 * u, 14 * u, "#ffc86a", 0.4);
+  g.fillStyle = "#ffcf7a";
+  g.fillRect(x + 21 * u, y - 62 * u, 6 * u, 10 * u);
+  g.fillStyle = mur;
+  for (let k = 0; k < 3; k++) g.fillRect(x + 21 * u, y - 60 * u + k * 3 * u, 6 * u, 1 * u);
+}
+
 export const noel: CreerScene = (c) => {
   const { w, h, r, u } = c;
+  // Le village est un peu plus grand que le reste : c'est le cœur de la scène.
+  const uv = u * (c.mobile ? 1.15 : 1.35);
   const cheminees: [number, number][] = [];
+  const fenetres: Lumiere[] = [];
+  const ampoules: Lumiere[] = [];
+  const reflets: Lumiere[] = [];
+  const scintillent: { x: number; y: number; ph: number; f: number; s: number }[] = [];
+  const paillettes: { x: number; y: number; ph: number; f: number }[] = [];
+  const berger = { x: w * (c.mobile ? 0.2 : 0.17), y: h * 0.17 };
+  let sapinTete = { x: 0, y: 0 };
+  let etang = { x: 0, y: 0, rx: 0, ry: 0 };
+  let filante: { x: number; y: number; vx: number; vy: number; vie: number } | null = null;
+  let prochaineFilante = entre(r, 6, 12);
   const neige = new Champ(
     {
-      n: nb(c, 190),
+      n: nb(c, 210),
       sens: 1,
       vitesse: [38, 85],
       echelle: [0.22, 1],
@@ -67,18 +192,25 @@ export const noel: CreerScene = (c) => {
   );
   const fumee: { x: number; y: number; v: number; a: number; s: number; age: number; ox: number }[] = [];
   let prochaineFumee = 0;
+  const etincelle = point("#ffffff", 5, 0.2);
 
   return {
     fond(g) {
       ciel(g, w, h, [
-        [0, "#1d0410"],
-        [0.32, "#4a0a1c"],
-        [0.55, "#8e1d33"],
-        [0.7, "#d0525a"],
-        [0.8, "#f3a07e"],
-        [0.88, "#ffd8b2"],
+        [0, "#16030d"],
+        [0.28, "#3e0819"],
+        [0.5, "#7e1a31"],
+        [0.66, "#c44a57"],
+        [0.77, "#f09a7c"],
+        [0.86, "#ffd6b0"],
       ]);
       etoiles(g, w, h * 0.5, Math.round((w * h) / 7000), r, "#ffe9ef");
+      for (let i = 0; i < (c.mobile ? 18 : 40); i++) scintillent.push({ x: r() * w, y: Math.pow(r(), 1.6) * h * 0.42, ph: r() * 6, f: entre(r, 1.5, 4), s: entre(r, 0.8, 1.6) });
+      // Fins nuages effilés éclairés par en dessous
+      for (let i = 0; i < 5; i++) {
+        const y = h * entre(r, 0.38, 0.58);
+        nappe(g, r() * w, y, w * entre(r, 0.18, 0.35), h * entre(r, 0.006, 0.014), "#ffb59a", entre(r, 0.25, 0.45));
+      }
       // Dernière lueur du soleil couché, derrière les sommets
       halo(g, w * 0.68, h * 0.78, Math.max(w, h) * 0.45, "#ffc48a", 0.5);
       // Chaîne lointaine, pâle, puis sommets rosis par le couchant (faces à l'ombre bleutées)
@@ -90,68 +222,202 @@ export const noel: CreerScene = (c) => {
       relief(g, loin.pts, h, "#f8c9bd", "#b97c93", false);
       facettes(g, loin, h * 0.86, "rgba(108,78,138,0.5)", "rgba(255,248,246,0.4)", true, r);
       brume(g, w, h * 0.74, h * 0.05, "#ffd2c4", 0.35);
-      // Collines enneigées dans l'ombre bleue, forêt et village
-      const mil = collines(w, h * 0.82, h * 0.035, r);
+
+      // Vallon enneigé : forêt en lisière, clairière pour le village
+      const mil = collines(w, h * 0.82, h * 0.03, r);
       relief(g, mil, h, "#e7cdd8", "#a98aa8");
-      for (let x = -20; x < w + 20; x += entre(r, 9, 22) * u) {
-        if (r() < 0.25) continue;
-        const y = hauteurA(mil, x) + 4;
-        sapin(g, x, y, entre(r, 26, 54) * u, "#3a1830", r, "#e9d3df");
+      const centre = w * (c.mobile ? 0.52 : 0.6);
+      const largeurVillage = (c.mobile ? 0.42 : 0.32) * w;
+      const autreVillage = c.mobile ? -1 : w * 0.2;
+      const dansVillage = (x: number) => Math.abs(x - centre) < largeurVillage / 2 || (autreVillage > 0 && Math.abs(x - autreVillage) < w * 0.07);
+      for (let x = -20; x < w + 20; x += entre(r, 8, 18) * u) {
+        if (r() < 0.2 || dansVillage(x)) continue;
+        sapin(g, x, hauteurA(mil, x) + 4, entre(r, 26, 58) * u, "#3a1830", r, "#e9d3df");
       }
-      // Maisons aux fenêtres allumées
-      for (let i = 0; i < (c.mobile ? 4 : 7); i++) {
-        const x = (0.08 + 0.84 * ((i + r() * 0.6) / (c.mobile ? 4 : 7))) * w;
-        const y = hauteurA(mil, x) + 6 * u;
-        const L = entre(r, 22, 34) * u;
-        const H = L * entre(r, 0.55, 0.8);
-        g.fillStyle = "#2b1024";
-        g.fillRect(x - L / 2, y - H, L, H);
-        g.beginPath();
-        g.moveTo(x - L / 2 - 4 * u, y - H);
-        g.lineTo(x, y - H - L * 0.48);
-        g.lineTo(x + L / 2 + 4 * u, y - H);
-        g.fill();
-        g.fillStyle = "#f6e6ee";
-        g.beginPath();
-        g.moveTo(x - L / 2 - 4 * u, y - H);
-        g.lineTo(x, y - H - L * 0.48);
-        g.lineTo(x + L / 2 + 4 * u, y - H);
-        g.lineTo(x + L / 2, y - H + 3 * u);
-        g.lineTo(x, y - H - L * 0.38);
-        g.lineTo(x - L / 2, y - H + 3 * u);
-        g.fill();
-        const cx = x + L * 0.25;
-        g.fillStyle = "#2b1024";
-        g.fillRect(cx - 2.5 * u, y - H - L * 0.36, 5 * u, L * 0.22);
-        cheminees.push([cx, y - H - L * 0.38]);
-        for (const fx of [-0.25, 0.18]) {
-          halo(g, x + fx * L, y - H * 0.45, 16 * u, "#ffb44a", 0.55);
-          g.fillStyle = "#ffd77a";
-          g.fillRect(x + fx * L - 3 * u, y - H * 0.6, 6 * u, 6 * u);
+      // Église, maisons serrées autour, grand sapin sur la place, réverbères
+      const ye = hauteurA(mil, centre) + 6 * u;
+      eglise(g, centre, ye, uv, fenetres);
+      const places = c.mobile ? [-0.45, -0.28, 0.32, 0.46] : [-0.46, -0.33, -0.2, 0.3, 0.42];
+      for (const p of places) {
+        const x = centre + p * largeurVillage;
+        const L = entre(r, 24, 36) * uv;
+        maison(g, x, hauteurA(mil, x) + 7 * uv, L, L * entre(r, 0.6, 0.95), uv, r, fenetres, cheminees);
+      }
+      if (autreVillage > 0)
+        for (const p of [-0.05, 0.04]) {
+          const x = autreVillage + p * w;
+          const L = entre(r, 20, 28) * u;
+          maison(g, x, hauteurA(mil, x) + 7 * u, L, L * 0.65, u, r, fenetres, cheminees);
         }
+      // Grand sapin de la place, décoré
+      const sx = centre - largeurVillage * 0.08;
+      const sy = hauteurA(mil, sx) + 8 * uv;
+      const sh = 64 * uv;
+      halo(g, sx, sy - sh * 0.4, sh * 0.9, "#ffcf7a", 0.22);
+      sapin(g, sx, sy, sh, "#1f4a2a", r, "#e9e2ea");
+      sapinTete = { x: sx, y: sy - sh * 0.98 };
+      for (let k = 0; k < (c.mobile ? 18 : 26); k++) {
+        const f = Math.pow(r(), 0.8);
+        const yy = sy - sh * 0.12 - (1 - f) * sh * 0.78;
+        const larg = sh * 0.36 * f * 0.9;
+        ampoules.push({ x: sx + entre(r, -1, 1) * larg, y: yy, c: choisir(r, ["#ff5a5a", "#ffd25a", "#7ab8ff", "#ffffff", "#ff9ad0"]), ph: r() * 6, f: entre(r, 1.2, 3.5) });
       }
+      for (const lx of [centre - largeurVillage * 0.25, centre + largeurVillage * 0.18]) {
+        const ly = hauteurA(mil, lx) + 8 * u;
+        g.fillStyle = "#24101e";
+        g.fillRect(lx - 1 * u, ly - 22 * u, 2 * u, 22 * u);
+        halo(g, lx, ly - 23 * u, 26 * u, "#ffc878", 0.4);
+        g.fillStyle = "#ffe2a8";
+        g.fillRect(lx - 2.5 * u, ly - 26 * u, 5 * u, 5 * u);
+        halo(g, lx, ly + 2 * u, 22 * u, "#ffbe78", 0.18);
+      }
+
+      // Étang gelé au pied du village : glace qui reflète le ciel et les lumières
+      etang = { x: centre - largeurVillage * 0.05, y: h * 0.885, rx: Math.max(largeurVillage * 0.5, 120 * u), ry: h * 0.02 };
+      g.save();
+      g.beginPath();
+      g.ellipse(etang.x, etang.y, etang.rx, etang.ry, 0, 0, Math.PI * 2);
+      g.clip();
+      const gl = g.createLinearGradient(0, etang.y - etang.ry, 0, etang.y + etang.ry);
+      gl.addColorStop(0, "#f2b4a0");
+      gl.addColorStop(0.5, "#c48aa6");
+      gl.addColorStop(1, "#8e6a94");
+      g.fillStyle = gl;
+      g.fillRect(etang.x - etang.rx, etang.y - etang.ry, etang.rx * 2, etang.ry * 2);
+      g.strokeStyle = "rgba(255,255,255,0.35)";
+      g.lineWidth = 1;
+      for (let k = 0; k < 9; k++) {
+        const yy = etang.y + entre(r, -0.8, 0.8) * etang.ry;
+        g.beginPath();
+        g.moveTo(etang.x + entre(r, -1, 0) * etang.rx, yy);
+        g.lineTo(etang.x + entre(r, 0, 1) * etang.rx, yy + entre(r, -1.5, 1.5));
+        g.stroke();
+      }
+      // Ombre de la berge sur la glace
+      const bord = g.createLinearGradient(0, etang.y - etang.ry, 0, etang.y - etang.ry * 0.2);
+      bord.addColorStop(0, "rgba(90,50,90,0.45)");
+      bord.addColorStop(1, "rgba(90,50,90,0)");
+      g.fillStyle = bord;
+      g.fillRect(etang.x - etang.rx, etang.y - etang.ry, etang.rx * 2, etang.ry);
+      g.restore();
+      g.strokeStyle = "rgba(255,245,250,0.8)";
+      g.lineWidth = 2 * u;
+      g.beginPath();
+      g.ellipse(etang.x, etang.y, etang.rx, etang.ry, 0, Math.PI * 1.02, Math.PI * 1.98);
+      g.stroke();
+      for (const l of [...fenetres, { x: sx, y: sy - sh * 0.5, c: "#ffd25a", ph: 0, f: 0 }])
+        if (Math.abs(l.x - etang.x) < etang.rx * 0.85) reflets.push({ ...l, y: etang.y - etang.ry * 0.4 + (etang.y - l.y) * 0.02 });
+
       // Premier plan : congère et grands sapins chargés de neige
       const pres = collines(w, h * 0.95, h * 0.03, r);
       relief(g, pres, h, "#fff5f3", "#dcc6d6");
-      g.fillStyle = "rgba(255,255,255,0.5)";
-      for (let i = 0; i < 90; i++) g.fillRect(r() * w, hauteurA(pres, r() * w) + r() * h * 0.05, 1.3, 1.3);
-      for (const [x, hh] of [
-        [w * 0.02, 0.42],
-        [w * 0.09, 0.3],
-        [w * 0.95, 0.46],
-        [w * 0.885, 0.28],
-      ] as const)
-        sapin(g, x, h * 1.01, h * hh, "#1e0815", r, "#f7eaf0");
+      for (let i = 0; i < (c.mobile ? 40 : 90); i++) {
+        const x = r() * w;
+        paillettes.push({ x, y: hauteurA(pres, x) + Math.pow(r(), 1.5) * h * 0.06, ph: r() * 6, f: entre(r, 0.4, 1.2) });
+      }
+      // Grands sapins du premier plan (plus discrets sur téléphone)
+      const k = c.mobile ? 0.55 : 1;
+      for (const [x, hh] of c.mobile
+        ? ([
+            [-w * 0.04, 0.42],
+            [w * 1.03, 0.46],
+          ] as const)
+        : ([
+            [w * 0.02, 0.42],
+            [w * 0.09, 0.3],
+            [w * 0.95, 0.46],
+            [w * 0.885, 0.28],
+          ] as const))
+        sapin(g, x, h * 1.01, h * hh * k, "#1e0815", r, "#f7eaf0");
       vignette(g, w, h, "#12020a", 0.55);
       grain(g, w, h, 0.06);
     },
     image(g, dt, t) {
+      g.globalCompositeOperation = "lighter";
+      // Étoiles qui scintillent
+      for (const e of scintillent) {
+        const a = Math.max(0, Math.sin(t * e.f + e.ph)) * 0.7;
+        if (a > 0.05) halo(g, e.x, e.y, 5 * e.s, "#fff2f6", a);
+      }
+      // L'étoile du berger : éclat à quatre branches qui respire
+      const eb = 0.75 + 0.25 * Math.sin(t * 1.3);
+      halo(g, berger.x, berger.y, 26 * u, "#fff4e6", 0.35 * eb);
+      g.strokeStyle = `rgba(255,246,236,${0.55 * eb})`;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(berger.x - 16 * u * eb, berger.y);
+      g.lineTo(berger.x + 16 * u * eb, berger.y);
+      g.moveTo(berger.x, berger.y - 22 * u * eb);
+      g.lineTo(berger.x, berger.y + 22 * u * eb);
+      g.stroke();
+      halo(g, berger.x, berger.y, 4 * u, "#ffffff", 1);
+      // Étoile filante de temps en temps
+      prochaineFilante -= dt;
+      if (!filante && prochaineFilante <= 0) {
+        const vers = r() < 0.5 ? 1 : -1;
+        filante = { x: w * entre(r, 0.2, 0.8), y: h * entre(r, 0.05, 0.25), vx: vers * entre(r, 500, 750) * u, vy: entre(r, 160, 260) * u, vie: 0 };
+      }
+      if (filante) {
+        filante.vie += dt;
+        filante.x += filante.vx * dt;
+        filante.y += filante.vy * dt;
+        const a = Math.sin(Math.min(1, filante.vie / 0.9) * Math.PI);
+        const d = g.createLinearGradient(filante.x, filante.y, filante.x - filante.vx * 0.18, filante.y - filante.vy * 0.18);
+        d.addColorStop(0, `rgba(255,248,240,${0.9 * a})`);
+        d.addColorStop(1, "rgba(255,248,240,0)");
+        g.strokeStyle = d;
+        g.lineWidth = 1.8 * u;
+        g.beginPath();
+        g.moveTo(filante.x, filante.y);
+        g.lineTo(filante.x - filante.vx * 0.18, filante.y - filante.vy * 0.18);
+        g.stroke();
+        if (filante.vie > 0.9) {
+          filante = null;
+          prochaineFilante = entre(r, 14, 28);
+        }
+      }
+      // Guirlandes du grand sapin et son étoile
+      for (const b of ampoules) {
+        const a = 0.45 + 0.55 * Math.max(0, Math.sin(t * b.f + b.ph));
+        halo(g, b.x, b.y, 6 * u, b.c, 0.55 * a);
+        g.fillStyle = rgba(b.c, a);
+        g.fillRect(b.x - 1.2 * u, b.y - 1.2 * u, 2.4 * u, 2.4 * u);
+      }
+      const ps = 0.8 + 0.2 * Math.sin(t * 2.1);
+      halo(g, sapinTete.x, sapinTete.y, 22 * u * ps, "#ffd76a", 0.6);
+      g.fillStyle = "#fff0b0";
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rr = (k % 2 ? 2.4 : 6) * u;
+        g.lineTo(sapinTete.x + Math.cos(ang) * rr, sapinTete.y + Math.sin(ang) * rr);
+      }
+      g.fill();
+      // Fenêtres : un feu de cheminée qui danse derrière certaines
+      for (const f of fenetres)
+        if (f.f) halo(g, f.x, f.y, 9 * u, "#ff9a3a", 0.18 * (0.5 + 0.5 * Math.sin(t * f.f + f.ph) * Math.sin(t * f.f * 0.7)));
+      // Reflets étirés et tremblants sur la glace
+      for (const l of reflets) {
+        const a = 0.25 + 0.12 * Math.sin(t * 2 + l.ph);
+        g.fillStyle = rgba(l.c, a);
+        for (let k = 0; k < 4; k++) g.fillRect(l.x - (2 + Math.sin(t * 3 + k + l.ph) * 1.2) * u, l.y + k * 3.2 * u, (4 + Math.sin(t * 2.4 + k) * 2) * u, 1.4 * u);
+      }
+      // La neige du premier plan accroche la lumière
+      for (const p of paillettes) {
+        const a = Math.pow(Math.max(0, Math.sin(t * p.f + p.ph)), 12);
+        if (a > 0.05) {
+          g.globalAlpha = a;
+          g.drawImage(etincelle.c, p.x - etincelle.t / 2, p.y - etincelle.t / 2);
+          g.globalAlpha = 1;
+        }
+      }
+      g.globalCompositeOperation = "source-over";
       // Fumée des cheminées : volutes qui montent et se défont
       prochaineFumee -= dt;
       if (prochaineFumee <= 0 && cheminees.length) {
-        prochaineFumee = 0.35;
+        prochaineFumee = 0.3;
         const [x, y] = choisir(r, cheminees);
-        fumee.push({ x, y, v: entre(r, 10, 16), a: 0.22, s: 3 * u, age: 0, ox: x });
+        fumee.push({ x, y, v: entre(r, 10, 16), a: 0.2, s: 3 * u, age: 0, ox: x });
       }
       for (let i = fumee.length - 1; i >= 0; i--) {
         const f = fumee[i];
