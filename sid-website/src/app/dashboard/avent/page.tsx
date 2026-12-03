@@ -441,13 +441,19 @@ function ScoresDuJour({ etat }: { etat: AventEtat }) {
   const parDefaut = ouvertes.find((c) => c.ouvre_le === etat.aujourdhui) ?? ouvertes[ouvertes.length - 1] ?? null;
   const [jour, setJour] = useState<number | null>(parDefaut?.jour ?? null);
   const [lignes, setLignes] = useState<Podium[] | null>(null);
+  const [echec, setEchec] = useState(false);
 
   useEffect(() => {
     if (jour === null) return;
     let annule = false;
-    supabase.rpc("avent_case_scores", { p_jour: jour, p_limite: 100 }).then(({ data }) => {
-      if (!annule) setLignes((data as Podium[]) ?? []);
-    });
+    (async () => {
+      let r = await supabase.rpc("avent_case_scores", { p_jour: jour, p_limite: 100 });
+      // Base sans la migration 0140 : seule la version à 10 lignes existe.
+      if (r.error) r = await supabase.rpc("avent_case_scores", { p_jour: jour });
+      if (annule) return;
+      setEchec(!!r.error);
+      setLignes(r.error ? [] : ((r.data as Podium[]) ?? []));
+    })();
     return () => {
       annule = true;
     };
@@ -481,6 +487,8 @@ function ScoresDuJour({ etat }: { etat: AventEtat }) {
       </p>
       {lignes === null ? (
         <p className="font-body text-sm text-paper/80">Chargement…</p>
+      ) : echec ? (
+        <p className="font-body text-sm text-paper/85">Les scores n&apos;ont pas pu être chargés. Recharge la page dans un moment.</p>
       ) : lignes.length === 0 ? (
         <p className="font-body text-sm text-paper/85">Personne n&apos;a encore marqué de points sur cette case.</p>
       ) : (
