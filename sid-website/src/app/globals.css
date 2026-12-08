@@ -681,6 +681,11 @@ body { overflow-wrap: break-word; } /* Lot 95 */
    prennent la couleur du texte, sauf dans les aperçus de style.
    ========================================================= */
 :root.contraste-fort { --attenue: 1; }
+/* Sur le fond, les couleurs d'accent tirent vers le blanc : sur un fond d'évent
+   rouge ou orangé (Noël, Halloween…), le rose et le bleu clairs restaient sous 4,5:1. */
+:root.contraste-fort, :root.contraste-fort :is(.nuit, .shop-frame, .quest-hero, .rc, .chat-main) {
+  --c-red: 255 236 238; --c-red-light: 255 244 245; --c-blue: 236 242 255; --c-blue-light: 244 247 255;
+}
 :root.contraste-fort body::before, :root.contraste-fort .fond-particules { display: none; }
 :root.contraste-fort:not(.sombre) :is(.glass-card, .grain-panel) { background: rgb(var(--creme)); }
 :root.contraste-fort.sombre :is(.glass-card, .grain-panel):not(.nuit) { background: rgb(var(--surface)); }
@@ -742,3 +747,13 @@ body { overflow-wrap: break-word; } /* Lot 95 */
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) { .porte-avent { transition: none; } }
+
+/* Lot 107 : cadre des mini-jeux de l'avent. Téléphone couché : le jeu prend
+   la hauteur libre (sans le mode d'emploi) et un mot invite à le redresser. */
+.minijeu-cadre { max-width: min(100%, calc((100dvh - 190px) * 0.667), 460px); }
+.minijeu-tourner { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .minijeu-cadre { max-width: min(100%, calc((100dvh - 112px) * 0.667)); }
+  .minijeu-aide { display: none; }
+  .minijeu-tourner { display: block; }
+}

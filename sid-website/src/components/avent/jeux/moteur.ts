@@ -301,6 +301,18 @@ export function bandeau(g: CanvasRenderingContext2D, pal: Palette, largeur: numb
   texte(g, pal, droite, largeur - 18, 21, { taille: 14, align: "right", mono: true });
 }
 
+/** Message dans une pastille sombre (consigne, fin de partie). Lot 107. */
+export function pastille(g: CanvasRenderingContext2D, pal: Palette, msg: string, x: number, y: number, taille = 15, fond?: string) {
+  g.font = `800 ${taille}px ${POLICE}`;
+  const w = (g.measureText?.(msg)?.width ?? msg.length * taille * 0.55) + taille * 2;
+  const h = taille * 2.2;
+  boite(g, pal, x - w / 2, y - h / 2, w, h, fond ?? pal.encre, { r: h / 2, ombre: 3, trait: 0 });
+  texte(g, pal, msg, x, y + 1, { taille, couleur: pal.creme });
+}
+
+/** Durée en « m:ss ». */
+export const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
+
 /** Flocons de fond, déterministes. */
 export function flocons(n: number, l: number, h: number, rng: () => number) {
   return Array.from({ length: n }, () => ({ x: rng() * l, y: rng() * h, r: 1 + rng() * 2.2, v: 10 + rng() * 25 }));

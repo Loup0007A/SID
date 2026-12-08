@@ -1,4 +1,4 @@
-import { assombrir, bandeau, bille, bonhomme, boite, ciel, eclaircir, Effets, flocons, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
+import { assombrir, bandeau, bille, bonhomme, boite, ciel, Effets, flocons, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
 
 /**
  * Bowling des bonshommes de neige : 5 manches de 2 lancers.

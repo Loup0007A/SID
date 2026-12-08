@@ -1,4 +1,4 @@
-import { assombrir, bandeau, bille, boite, ciel, eclaircir, Effets, etoile, flocons, note, pentatonique, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
+import { assombrir, bandeau, bille, boite, ciel, eclaircir, Effets, flocons, note, pentatonique, rond, teinte, texte, type CreerJeu, type Saisie } from "./moteur";
 
 /**
  * La Couronne de l'avent : la couronne tourne ; toucher (ou espace) lance

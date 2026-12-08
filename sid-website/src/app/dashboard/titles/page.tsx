@@ -88,7 +88,7 @@ function TitlesInner() {
           </div>
           <p className="font-body text-sm italic text-paper/60">« {t.riddle} »</p>
             {t.event && (
-              <p className={`font-mono text-[10px] uppercase tracking-wide ${decor?.[t.event] ? "text-[#9fe3cf]" : "text-paper/65"}`}>
+              <p className={`font-mono text-[10px] uppercase tracking-wide ${decor?.[t.event] ? "text-green-300" : "text-paper/65"}`}>
                 {decor?.[t.event] ? (
                   <>
                     <SidIcon name={EVENTS[t.event].icon} /> À chercher maintenant, pendant {EVENTS[t.event].name}

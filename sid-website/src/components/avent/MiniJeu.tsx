@@ -119,11 +119,11 @@ export function MiniJeu({ jeu, graine, onFin }: { jeu: string; graine: number; o
   if (!def || echec) return <p className="font-body text-sm text-paper/80">{echec ? "Le jeu n'a pas pu être chargé : vérifie ta connexion et recharge la page." : "Ce jeu n'existe pas encore sur ton site : recharge la page."}</p>;
   return (
     <div className="space-y-2">
-      <div className="relative mx-auto w-full" style={{ maxWidth: "min(100%, calc((100dvh - 190px) * 0.667), 460px)" }}>
+      <div className="minijeu-cadre relative mx-auto w-full">
         <canvas
           ref={canvas}
           aria-label={`Mini-jeu, score ${score}`}
-          className={`${creer ? "block" : "hidden"} h-auto w-full touch-none select-none rounded-[18px]`}
+          className={`${creer ? "block" : "hidden"} h-auto w-full touch-none select-none rounded-[18px] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]`}
           onPointerDown={(e) => pointeur("down", e)}
           onPointerMove={(e) => pointeur("move", e)}
           onPointerUp={(e) => pointeur("up", e)}
@@ -132,12 +132,13 @@ export function MiniJeu({ jeu, graine, onFin }: { jeu: string; graine: number; o
         />
         {!creer && <div className="aspect-[2/3] w-full animate-pulse rounded-[18px] bg-encre/40" role="status" aria-label="Chargement du jeu" />}
         {creer && decompte > 0 && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
             <span className="font-display text-7xl text-creme [text-shadow:4px_4px_0_rgb(var(--encre))]">{decompte}</span>
+            <span className="minijeu-tourner rounded-full bg-encre/85 px-3 py-1 text-center font-body text-xs text-creme">Plus grand avec le téléphone en hauteur</span>
           </div>
         )}
       </div>
-      <p className="text-center font-body text-xs text-paper/80">{def.commandes}</p>
+      <p className="minijeu-aide text-center font-body text-xs text-paper/80">{def.commandes}</p>
     </div>
   );
 }
