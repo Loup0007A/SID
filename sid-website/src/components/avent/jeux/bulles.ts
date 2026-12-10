@@ -233,7 +233,7 @@ export const bulles: CreerJeu = ({ pal, rng }) => {
       lignes.forEach((l, x) =>
         l.forEach((c, y) => {
           if (c >= 0 && !tient.has(`${x},${y}`)) {
-            tombes.push({ x: px(x, y), y: py(x), vx: (rng() - 0.5) * 90, vy: -60 - rng() * 80, c, rot: 0, vr: (rng() - 0.5) * 8 });
+            tombes.push({ x: px(x, y), y: py(x), vx: (fx.decor() - 0.5) * 90, vy: -60 - fx.decor() * 80, c, rot: 0, vr: (fx.decor() - 0.5) * 8 });
             lignes[x][y] = -1;
             chutes++;
           }

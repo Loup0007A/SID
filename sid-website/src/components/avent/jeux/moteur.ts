@@ -399,7 +399,15 @@ export class Effets {
   eclairCouleur = "rgb(255,255,255)";
   private rng: () => number;
   constructor(rng: () => number) {
-    this.rng = rng;
+    // Lot 110 : hasard à part pour les effets. Éclats, secousses et traînées
+    // ne puisent plus dans celui de la partie : deux joueurs qui ont la même
+    // graine (défis) voient arriver les mêmes obstacles, quoi qu'ils fassent.
+    this.rng = hasard(Math.floor(rng() * 4294967295));
+  }
+
+  /** Hasard réservé au décor : ne change rien au déroulé de la partie. */
+  decor() {
+    return this.rng();
   }
 
   gerbe(x: number, y: number, couleurs: string[], n = 14, force = 180, o: { gravite?: number; forme?: Particule["forme"]; taille?: number; vie?: number } = {}) {

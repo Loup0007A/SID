@@ -63,6 +63,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   { key: "dex", href: "/dashboard/dex", label: "Dex", description: "Tes renforts et alliés tirés, à réutiliser", emoji: "🃏", icon: "dice", group: "jeu" },
   { key: "avent", href: "/dashboard/avent", label: "Calendrier de l'avent", description: "Un mini-jeu par jour jusqu'au 24 décembre, un classement, des récompenses", emoji: "🎁", icon: "gift", group: "jeu" },
   { key: "roue", href: "/dashboard/roue", label: "Roue du jour", description: "Un tour par jour : plus ta série est longue, plus les gros lots sortent", emoji: "🎡", icon: "wheel", group: "jeu" },
+  { key: "defis", href: "/dashboard/defis", label: "Défis", description: "Défie un agent sur un mini-jeu, la même partie pour vous deux, mise à la clé", emoji: "⚔️", icon: "swords", group: "jeu" },
   { key: "tech", href: "/dashboard/tech", label: "Arbre technologique", description: "Dépense tes points de simulation", emoji: "🌳", icon: "tree", group: "entrainement" },
   { key: "map", href: "/dashboard/map", label: "Carte", description: "Ta position et tes trajets", emoji: "🗺️", icon: "map", group: "jeu" },
   { key: "leaderboard", href: "/dashboard/leaderboard", label: "Classement", description: "Puissance, argent, renommée", emoji: "🏆", icon: "trophy", group: "jeu" },

@@ -40,6 +40,7 @@ const TYPE_ICON: Record<string, IconName> = {
   rappel: "clock",
   quest_new: "scroll",
   avent: "gift",
+  defi: "swords",
   banque: "padlock",
   incursion: "swords",
   exploration: "compass",

@@ -54,6 +54,7 @@ const NOTIF_LABELS: Record<string, string> = {
   rappel: "Rappels",
   quest_new: "Nouvelles quêtes",
   avent: "Calendrier de l'avent",
+  defi: "Défis",
   banque: "Banque isolée",
   incursion: "Créatures",
   exploration: "Exploration",

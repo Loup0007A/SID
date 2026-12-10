@@ -690,6 +690,8 @@ body { overflow-wrap: break-word; } /* Lot 95 */
 :root.contraste-fort:not(.sombre) :is(.glass-card, .grain-panel) { background: rgb(var(--creme)); }
 :root.contraste-fort.sombre :is(.glass-card, .grain-panel):not(.nuit) { background: rgb(var(--surface)); }
 :root.contraste-fort .site-bar { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(var(--fond)); }
+/* Bandeau des conditions : sur le fond rouge de Noël, 4,2:1 seulement (Lot 110). */
+:root.contraste-fort .bandeau-cgu { background: rgb(var(--fond)); }
 :root.contraste-fort :is([class*="border-white/"], [class*="border-paper/"]) { border-color: rgb(var(--c-paper) / 0.7); }
 :root.contraste-fort :is([class*="divide-white/"]) > * + * { border-color: rgb(var(--c-paper) / 0.45); }
 :root.contraste-fort :focus-visible { outline: 3px solid rgb(var(--c-paper)) !important; outline-offset: 2px; }

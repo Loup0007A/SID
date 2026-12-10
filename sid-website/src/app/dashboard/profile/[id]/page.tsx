@@ -8,6 +8,7 @@ import type { Profile } from "@/types/database";
 import { RankCard } from "@/components/RankCard";
 import { ProfileStyle, profileSkinClass } from "@/components/ProfileStyle";
 import Link from "@/components/Lien";
+import { isTabHidden } from "@/lib/brand";
 import { loadCurrentUser, can } from "@/lib/permissions";
 import { useEquippedTitles } from "@/lib/useEquippedTitles";
 import { TitleAuraLayer, TitleBadge } from "@/components/titles/TitleVisuals";
@@ -94,6 +95,11 @@ export default function MemberProfilePage() {
           {canTroll && (
             <Link href={`/dashboard/titles?target=${profile.id}`} className="mr-3 font-mono text-xs uppercase text-[#ffb15c] underline">
               <SidIcon name="masks" /> Lui faire une farce
+            </Link>
+          )}
+          {!isTabHidden("defis") && (
+            <Link href={`/dashboard/defis?contre=${profile.id}`} className="mr-3 font-mono text-xs uppercase text-blue-light underline">
+              <SidIcon name="swords" /> Le défier
             </Link>
           )}
           {isStaff && (

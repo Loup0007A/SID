@@ -30,7 +30,7 @@ export function TermsBanner({ acceptedVersion, onAccepted }: { acceptedVersion: 
   }
 
   return (
-    <div className="border-b border-blue/40 bg-blue/15" role="region" aria-label="Conditions d'utilisation">
+    <div className="bandeau-cgu border-b border-blue/40 bg-blue/15" role="region" aria-label="Conditions d'utilisation">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
         <p className="min-w-[14rem] flex-1 font-body text-sm text-paper/90">
           <SidIcon name="scroll" /> {acceptedVersion ? "Nos conditions d'utilisation et notre politique de confidentialité ont changé." : "Le S.I.D. a maintenant des conditions d'utilisation et une politique de confidentialité."}{" "}

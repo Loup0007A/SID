@@ -44,6 +44,7 @@ export const ACTION_LABELS: Record<string, string> = {
   business_min_set: "Objectif de ventes des entreprises",
   business_costs_rate: "Frais de fonctionnement des entreprises",
   avent_config: "Calendrier de l'avent : réglages",
+  defis_config: "Défis : réglages",
   avent_case: "Calendrier de l'avent : jeu d'une case",
   avent_recompense: "Calendrier de l'avent : récompense",
   avent_recompense_suppr: "Calendrier de l'avent : récompense supprimée",

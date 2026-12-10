@@ -13,6 +13,7 @@ import { EconomyMembers } from "@/components/admin/EconomyMembers";
 import { WheelAdmin } from "@/components/admin/WheelAdmin";
 import { InactivityAdmin } from "@/components/admin/InactivityAdmin";
 import { GachaAdmin } from "@/components/admin/GachaAdmin";
+import { DefisAdmin } from "@/components/admin/DefisAdmin";
 
 /**
  * Administration → Économie, en onglets (Lot 74). Tous les panneaux sont
@@ -20,7 +21,7 @@ import { GachaAdmin } from "@/components/admin/GachaAdmin";
  * suite et le changement d'onglet est instantané.
  */
 
-type Tab = "traiter" | "banque" | "impots" | "membres" | "entreprises" | "roue" | "recrutement" | "absences";
+type Tab = "traiter" | "banque" | "impots" | "membres" | "entreprises" | "roue" | "defis" | "recrutement" | "absences";
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: "traiter", label: "À traiter", icon: "check" },
   { key: "banque", label: "Banque centrale", icon: "zeni" },
@@ -28,6 +29,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: "membres", label: "Membres", icon: "people" },
   { key: "entreprises", label: "Entreprises", icon: "office" },
   { key: "roue", label: "Roue du jour", icon: "wheel" },
+  { key: "defis", label: "Défis", icon: "swords" },
   { key: "recrutement", label: "Recrutement", icon: "dice" },
   { key: "absences", label: "Absences", icon: "hourglass" },
 ];
@@ -141,6 +143,10 @@ export default function EconomyAdminPage() {
 
       <Panel id="roue" tab={tab}>
         {tab === "roue" && <WheelAdmin />}
+      </Panel>
+
+      <Panel id="defis" tab={tab}>
+        {tab === "defis" && <DefisAdmin />}
       </Panel>
 
       <Panel id="recrutement" tab={tab}>

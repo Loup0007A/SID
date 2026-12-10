@@ -27,6 +27,9 @@ type Edition = {
   annonces: { title: string; date: string }[];
   wiki?: { category: string; number: number; title: string; image_url: string | null; decouvreur: string | null }[];
   carto?: { id: string | null; name: string | null; type: string | null; decouvreur: string | null }[];
+  // Lot 110 (0145) : défis de la semaine.
+  defis?: { jeu: string; mise: number; gagnant: string | null; perdant: string | null; score_gagnant: number; score_perdant: number }[];
+  duelliste?: { nickname: string; avatar_url: string | null; victoires: number } | null;
   chiffres: { messages: number; quetes_creees: number; encheres: number; decouvertes: number };
 };
 
@@ -47,6 +50,8 @@ function laUne(e: Edition): { titre: string; texte: string } | null {
   if (q) return { titre: `Quête réussie : ${q.title}`, texte: `${q.heros.length ? `${liste(q.heros)} ${q.heros.length > 1 ? "ont" : "a"} rempli` : "Contrat rempli"} un contrat de rang ${q.difficulty}${q.reward ? `, pour ${zen(q.reward)}` : ""}.` };
   const d = (e.wiki?.length ?? 0) + (e.carto?.length ?? 0);
   if (d) return { titre: `${d} découverte${d > 1 ? "s" : ""} cette semaine`, texte: `${BRAND.wiki} et ${BRAND.map} s'agrandissent : voir la rubrique Découvertes.` };
+  const df = e.defis?.find((x) => x.mise > 0 && x.gagnant);
+  if (df) return { titre: `Duel : ${df.gagnant} bat ${df.perdant ?? "un agent"}`, texte: `${df.jeu}, ${Number(df.score_gagnant).toLocaleString("fr-FR")} contre ${Number(df.score_perdant).toLocaleString("fr-FR")}, ${zen(df.mise * 2)} en jeu.` };
   const a = e.encheres[0];
   if (a) return { titre: `Adjugé : ${a.item} pour ${zen(a.price)}`, texte: a.gagnant ? `Remporté par ${a.gagnant}.` : "La plus belle vente aux enchères de la semaine." };
   if (e.nouveaux.length) return { titre: `${e.nouveaux.length} nouvelle${e.nouveaux.length > 1 ? "s" : ""} recrue${e.nouveaux.length > 1 ? "s" : ""}`, texte: `Bienvenue à ${liste(e.nouveaux.map((n) => n.nickname))}.` };
@@ -102,7 +107,8 @@ function Gazette() {
     !hausses.length &&
     !baisses.length &&
     !ed.sondages.length &&
-    !ed.annonces.length;
+    !ed.annonces.length &&
+    !ed.defis?.length;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -262,6 +268,33 @@ function Gazette() {
                     </li>
                   ))}
                 </ul>
+              </Rubrique>
+            )}
+
+            {!!ed.defis?.length && (
+              <Rubrique titre="Duels" icon="swords">
+                <ul className="space-y-1.5">
+                  {ed.defis.map((d, i) => (
+                    <li key={i} className="flex flex-wrap justify-between gap-x-3 font-body text-sm">
+                      <span>
+                        <b>{d.gagnant ?? "Un agent"}</b> bat {d.perdant ?? "un agent"}
+                        <span className="text-paper/80"> · {d.jeu}</span>
+                      </span>
+                      <span className="font-mono text-xs">
+                        {Number(d.score_gagnant).toLocaleString("fr-FR")} – {Number(d.score_perdant).toLocaleString("fr-FR")}
+                        {d.mise > 0 ? ` · ${zen(d.mise * 2)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {ed.duelliste && (
+                  <p className="flex items-center gap-2 border-t border-white/10 pt-2 font-body text-sm">
+                    <Avatar src={ed.duelliste.avatar_url} nom={ed.duelliste.nickname} />
+                    <span>
+                      Duelliste de la semaine : <b>{ed.duelliste.nickname}</b>, {ed.duelliste.victoires} victoire{ed.duelliste.victoires > 1 ? "s" : ""}.
+                    </span>
+                  </p>
+                )}
               </Rubrique>
             )}
 

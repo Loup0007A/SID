@@ -139,7 +139,7 @@ export const luge: CreerJeu = ({ pal, rng }) => {
       if (jeu.fini) return;
       const n = Math.max(1, Math.ceil(dt / PAS - 1e-9));
       for (let k = 0; k < n && !jeu.fini; k++) pas(dt / n);
-      if (!jeu.fini && y === 0 && Math.floor(temps * 20) % 2 === 0) fx.trace(LX - 22, SOL - 2 + rng() * 3, teinte(pal.neige, 0.9), 2.5, 0.3);
+      if (!jeu.fini && y === 0 && Math.floor(temps * 20) % 2 === 0) fx.trace(LX - 22, SOL - 2 + fx.decor() * 3, teinte(pal.neige, 0.9), 2.5, 0.3);
       jeu.score = Math.floor(distance / 12) + etoiles * 25;
     },
     dessiner(g: CanvasRenderingContext2D) {

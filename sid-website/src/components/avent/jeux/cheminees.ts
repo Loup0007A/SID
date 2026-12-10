@@ -110,7 +110,7 @@ export const cheminees: CreerJeu = ({ pal, rng }) => {
   function lacher() {
     if (jeu.fini || recharge > 0 || paquets.length >= 2) return;
     recharge = 0.32;
-    const c = [pal.accent, pal.sapin, pal.accent2, pal.creme2][Math.floor(rng() * 4)];
+    const c = [pal.accent, pal.sapin, pal.accent2, pal.creme2][Math.floor(fx.decor() * 4)];
     paquets.push({ x: TX + 4, y: TY + 16, vy: V0, rot: 0, couleur: c, ruban: c === pal.accent2 ? pal.accent : pal.accent2 });
   }
 
@@ -156,7 +156,7 @@ export const cheminees: CreerJeu = ({ pal, rng }) => {
       while (maisons.length && maisons[0].x + maisons[0].w < -20) maisons.shift();
       const der = maisons[maisons.length - 1];
       if (der.x + der.w < L + 60) ajouter(der.x + der.w + 36 + rng() * 80);
-      if (Math.floor(temps * 30) % 2 === 0) fx.trace(TX - 26 + rng() * 6, TY + 14 + Math.sin(temps * 3) * 4, teinte(pal.accent2, 0.8), 2, 0.5);
+      if (Math.floor(temps * 30) % 2 === 0) fx.trace(TX - 26 + fx.decor() * 6, TY + 14 + Math.sin(temps * 3) * 4, teinte(pal.accent2, 0.8), 2, 0.5);
 
       for (const p of [...paquets]) {
         const yAvant = p.y;

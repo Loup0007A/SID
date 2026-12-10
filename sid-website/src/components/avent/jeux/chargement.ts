@@ -205,7 +205,7 @@ export const chargement: CreerJeu = ({ pal, rng }) => {
       for (const c of cols) for (let r = 0; r < N; r++) vider.add(`${r},${c}`);
       for (const cle of vider) {
         const [r, c] = cle.split(",").map(Number);
-        eclats.push({ r, c, p: grille[r][c], t: 0, vx: (rng() - 0.5) * 120, vy: -120 - rng() * 140 });
+        eclats.push({ r, c, p: grille[r][c], t: 0, vx: (fx.decor() - 0.5) * 120, vy: -120 - fx.decor() * 140 });
         fx.gerbe(GX + c * C + C / 2, GY + r * C + C / 2, [PAPIERS[grille[r][c]][0], PAPIERS[grille[r][c]][1], "rgb(255, 245, 200)"], 3, 120, { taille: 2.4, vie: 0.5, forme: "etoile" });
         grille[r][c] = -1;
       }
@@ -239,7 +239,7 @@ export const chargement: CreerJeu = ({ pal, rng }) => {
     for (let r = 0; r < N; r++)
       for (let c = 0; c < N; c++)
         if (grille[r][c] >= 0) {
-          eclats.push({ r, c, p: grille[r][c], t: 0, vx: (rng() - 0.5) * 60, vy: -260 - rng() * 200 });
+          eclats.push({ r, c, p: grille[r][c], t: 0, vx: (fx.decor() - 0.5) * 60, vy: -260 - fx.decor() * 200 });
           grille[r][c] = -1;
         }
     message = `Traîneau plein : il part livrer (−${PENALITE} s)`;

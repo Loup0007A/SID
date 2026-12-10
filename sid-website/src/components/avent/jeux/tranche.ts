@@ -236,7 +236,7 @@ export const tranche: CreerJeu = ({ pal, rng }) => {
     for (const cote of [1, -1] as const)
       moities.push({ x: o.x, y: o.y, vx: o.vx + nx * 110 * cote, vy: o.vy + ny * 110 * cote - 40, r: o.r, sorte: o.sorte, rot: o.rot, vr: o.vr + cote * 3, a, cote, couleur: o.couleur, t: 0 });
     fx.gerbe(o.x, o.y, [JUS[o.sorte], "rgb(255,255,255)"], 10, 190, { forme: "rond", taille: 3, vie: 0.5 });
-    taches.push({ x: o.x, y: o.y, r: o.r * (0.9 + rng() * 0.5), c: JUS[o.sorte], t: 0 });
+    taches.push({ x: o.x, y: o.y, r: o.r * (0.9 + fx.decor() * 0.5), c: JUS[o.sorte], t: 0 });
     if (taches.length > 14) taches.shift();
     const gain = o.sorte === "dore" ? 50 : 10;
     score += gain;

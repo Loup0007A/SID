@@ -143,7 +143,7 @@ export const ascension: CreerJeu = ({ pal, rng }) => {
             fx.flotte(x, p.y - 20, "Hop !", pal.accent2, 16);
           } else {
             rebond(SAUT, x, p.y, [pal.neige]);
-            note(pentatonique(4 + Math.floor(rng() * 3)), 0.18, 0.05);
+            note(pentatonique(4 + Math.floor(fx.decor() * 3)), 0.18, 0.05);
           }
           if (p.type === "nuage") {
             p.parti = 3;

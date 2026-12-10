@@ -110,6 +110,14 @@ const CHAPTERS: Chapter[] = [
       "Douze **titres secrets** : chacun s'obtient d'une façon cachée, que seule une énigme laisse deviner. Chaque grand événement de l'année a aussi **son titre**, à saisir pendant qu'il dure.\n\nUn titre équipé transforme ton dossier et ton nom partout, et donne un **pouvoir de farce** : de quoi rendre la vie d'un autre agent (ou de tout le S.I.D.) un peu plus étrange pendant quelques minutes.\n\nLes garde-fous : le pouvoir ne marche qu'avec son titre équipé, il se recharge, une seule farce à la fois par cible puis un moment de répit, et la cible voit toujours qui la taquine. L'administration peut poser un bouclier.",
   },
   {
+    id: "defis",
+    title: "Les défis",
+    icon: "swords",
+    href: "/dashboard/defis",
+    body: () =>
+      "Un **défi** se joue sur un des mini-jeux du calendrier de l'avent. Tu choisis le jeu, un adversaire (ou tout le S.I.D.) et une **mise** facultative, puis tu joues ta manche : ton score devient celui à battre.\n\nL'autre a 48 h (délai réglé par l'état-major) pour relever le défi en misant autant. Il joue **la même partie**, aux mêmes obstacles, une seule fois. Le meilleur score emporte les deux mises, moins une petite commission pour la caisse commune ; à égalité, chacun reprend la sienne.\n\nAbandonner sa manche : pour le lanceur, le défi est annulé et la mise rendue ; pour celui qui relève, la manche compte 0.",
+  },
+  {
     id: "style",
     title: "Te démarquer",
     icon: "palette",
@@ -137,6 +145,7 @@ const LEXIQUE: [string, string][] = [
   ["Quête localisée", "Une quête liée à un lieu de la carte : elle se prend sur place, et une heure là-bas la valide."],
   ["Raid", "Un appel à l'aide aux Donjons, que les autres agents rejoignent."],
   ["Farce", "Le pouvoir d'un titre équipé, utilisé sur un autre agent."],
+  ["Défi", "Un duel sur un mini-jeu : même partie pour les deux joueurs, le meilleur score emporte les mises."],
   ["Caisse commune", "Ce que rapportent l'impôt et la TVA, redistribué chaque semaine."],
 ];
 
