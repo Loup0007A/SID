@@ -13,7 +13,7 @@ export const JEUX: Record<string, { charger: () => Promise<CreerJeu>; commandes:
   boules: { charger: () => import("./boules").then((m) => m.boules), commandes: "Touche les lutins dès qu'ils sortent. Pas les bonshommes de neige." },
   pile: { charger: () => import("./pile").then((m) => m.pile), commandes: "Touche (ou espace) pour lâcher le paquet." },
   cheminees: { charger: () => import("./cheminees").then((m) => m.cheminees), commandes: "Touche (ou espace) pour lâcher un cadeau. L'ombre en pointillés montre où il tombera : dorée, c'est dans la cheminée." },
-  luge: { charger: () => import("./luge").then((m) => m.luge), commandes: "Touche (ou espace, ↑) pour sauter ; garde appuyé pour sauter plus haut." },
+  luge: { charger: () => import("./luge").then((m) => m.luge), commandes: "Touche (ou espace, ↑) pour sauter ; garde appuyé pour sauter plus haut. Reste au sol quand un corbeau passe." },
   memoire: { charger: () => import("./memoire").then((m) => m.memoire), commandes: "Touche deux cartes pour les retourner." },
   carillon: { charger: () => import("./carillon").then((m) => m.carillon), commandes: "Touche les carrés dans l'ordre entendu (ou touches 1 à 9). Monte le son." },
   couronne: { charger: () => import("./couronne").then((m) => m.couronne), commandes: "Touche (ou espace) pour lancer une boule. Ne touche pas les boules déjà accrochées." },

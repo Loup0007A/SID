@@ -5,13 +5,21 @@ import { assombrir, bandeau, boite, bonhomme, ciel, Effets, etoile, flocons, lut
  * (ou espace, ↑) fait sauter ; garder appuyé saute plus haut. Les rochers
  * et les bonshommes de neige arrêtent la course. 1 point tous les 12 px
  * parcourus, 25 par étoile attrapée.
+ * La vitesse monte jusqu'à 64 km/h en une minute, puis continue plus
+ * doucement (120 km/h au plus) ; passé la minute, des corbeaux volent à
+ * hauteur de saut : rester au sol (ou sauter très haut, appui long).
  */
 const L = 360;
 const H = 540;
 const SOL = H - 120;
 const LX = 78;
+/** Pas de calcul fixe : même saut à 60 ou 120 images par seconde, rien ne traverse un obstacle. */
+const PAS = 1 / 240;
+const VMAX = 1200;
+/** Corbeau : centre à cette hauteur au-dessus de la piste, ±10 px. Le lutin assis mesure 46 px. */
+const VOL = 74;
 
-type Obstacle = { x: number; w: number; h: number; type: "rocher" | "bonhomme" | "double" };
+type Obstacle = { x: number; w: number; h: number; type: "rocher" | "bonhomme" | "double" | "corbeau" };
 type Etoile = { x: number; y: number; prise: boolean };
 
 export const luge: CreerJeu = ({ pal, rng }) => {
@@ -30,6 +38,7 @@ export const luge: CreerJeu = ({ pal, rng }) => {
   let prochain = 420;
   let message = "Touche pour sauter";
   let messageT = 2;
+  let corbeauVu = false;
   const sapins = Array.from({ length: 7 }, (_, i) => ({ x: i * 64 + rng() * 30, s: 40 + rng() * 26 }));
 
   function sauter() {
@@ -44,12 +53,79 @@ export const luge: CreerJeu = ({ pal, rng }) => {
   function generer(x: number) {
     const r = rng();
     const avance = Math.min(1, distance / 30000);
-    if (r < 0.45) obstacles.push({ x, w: 30, h: 22, type: "rocher" });
+    // Après la première minute, de plus en plus de corbeaux (un obstacle sur quatre au plus)
+    const tard = Math.max(0, Math.min(1, (temps - 60) / 60));
+    if (rng() < 0.25 * tard) {
+      obstacles.push({ x, w: 34, h: 0, type: "corbeau" });
+      if (!corbeauVu) {
+        corbeauVu = true;
+        message = "Corbeau : reste au sol !";
+        messageT = 2.4;
+      }
+    } else if (r < 0.45) obstacles.push({ x, w: 30, h: 22, type: "rocher" });
     else if (r < 0.8) obstacles.push({ x, w: 30, h: 46, type: "bonhomme" });
     else obstacles.push({ x, w: 58, h: 24, type: "double" });
-    if (rng() < 0.55) bonus.push({ x: x + 20 + rng() * 60, y: SOL - 70 - rng() * 70, prise: false });
+    // (Pas d'étoile au milieu du vol d'un corbeau : ce serait un piège.)
+    if (obstacles[obstacles.length - 1].type !== "corbeau" && rng() < 0.55) bonus.push({ x: x + 20 + rng() * 60, y: SOL - 70 - rng() * 70, prise: false });
     // Écart toujours plus long qu'un saut, pour qu'aucun enchaînement ne soit impossible.
     prochain = x + vitesse * 0.75 + 60 + rng() * (220 - avance * 60);
+  }
+
+  function pas(h: number) {
+    temps += h;
+    // 64 km/h en une minute, puis +1 km/h toutes les 4 s jusqu'à 120 km/h
+    vitesse = temps < 60 ? 250 + temps * 6.5 : Math.min(VMAX, 640 + (temps - 60) * 2.5);
+    const dx = vitesse * h;
+    distance += dx;
+    for (const o of obstacles) o.x -= dx;
+    for (const b of bonus) b.x -= dx;
+    for (const s of sapins) {
+      s.x -= dx * 0.35;
+      if (s.x < -40) s.x += L + 80;
+    }
+    prochain -= dx;
+    if (prochain < L + 40) generer(Math.max(L + 40, prochain));
+    while (obstacles.length && obstacles[0].x + obstacles[0].w < -20) obstacles.shift();
+    while (bonus.length && bonus[0].x < -20) bonus.shift();
+
+    // Saut : gravité réduite tant qu'on garde appuyé (0,22 s au plus)
+    if (appui && vy < 0 && tenu < 0.22) {
+      tenu += h;
+      vy += 900 * h;
+    } else vy += 2100 * h;
+    y += vy * h;
+    if (y > 0) {
+      if (vy > 400) fx.gerbe(LX, SOL, [pal.neige], 6, 90, { gravite: 300, forme: "rond", taille: 2, vie: 0.4 });
+      y = 0;
+      vy = 0;
+    }
+
+    // Collisions (boîtes un peu réduites, pour être juste)
+    const gx = LX - 20;
+    const gw = 40;
+    const gy = SOL + y - 24;
+    for (const o of obstacles) {
+      if (gx + gw - 6 <= o.x + 4 || gx + 6 >= o.x + o.w - 4) continue;
+      // Corbeau : il passe au-dessus du lutin assis (46 px) ; seul un saut le croise
+      const touche = o.type === "corbeau" ? -y + 46 > VOL - 10 && -y < VOL + 10 : gy + 24 > SOL - o.h + 4;
+      if (touche) {
+        jeu.fini = true;
+        message = o.type === "corbeau" ? "Bec à bec avec un corbeau !" : "Chute !";
+        messageT = 99;
+        fx.gerbe(LX, SOL - 10, [pal.neige, pal.accent, pal.accent2], 30, 240);
+        fx.secouer(12);
+        fx.flash(pal.accent, 0.3);
+        break;
+      }
+    }
+    for (const b of bonus) {
+      if (!b.prise && Math.abs(b.x - LX) < 24 && Math.abs(b.y - (gy + 8)) < 26) {
+        b.prise = true;
+        etoiles++;
+        fx.gerbe(b.x, b.y, [pal.accent2, pal.neige], 12, 140, { forme: "etoile", gravite: 0, taille: 3 });
+        fx.flotte(b.x, b.y - 14, "+25", pal.accent2, 16);
+      }
+    }
   }
 
   const jeu = {
@@ -59,59 +135,11 @@ export const luge: CreerJeu = ({ pal, rng }) => {
     fini: false,
     maj(dt: number) {
       fx.maj(dt);
-      temps += dt;
       messageT -= dt;
       if (jeu.fini) return;
-      vitesse = Math.min(640, 250 + temps * 6.5);
-      const dx = vitesse * dt;
-      distance += dx;
-      for (const o of obstacles) o.x -= dx;
-      for (const b of bonus) b.x -= dx;
-      for (const s of sapins) {
-        s.x -= dx * 0.35;
-        if (s.x < -40) s.x += L + 80;
-      }
-      prochain -= dx;
-      if (prochain < L + 40) generer(Math.max(L + 40, prochain));
-      while (obstacles.length && obstacles[0].x + obstacles[0].w < -20) obstacles.shift();
-      while (bonus.length && bonus[0].x < -20) bonus.shift();
-
-      // Saut : gravité réduite tant qu'on garde appuyé (0,22 s au plus)
-      if (appui && vy < 0 && tenu < 0.22) {
-        tenu += dt;
-        vy += 900 * dt;
-      } else vy += 2100 * dt;
-      y += vy * dt;
-      if (y > 0) {
-        if (vy > 400) fx.gerbe(LX, SOL, [pal.neige], 6, 90, { gravite: 300, forme: "rond", taille: 2, vie: 0.4 });
-        y = 0;
-        vy = 0;
-      }
-      if (y === 0 && Math.floor(temps * 20) % 2 === 0) fx.trace(LX - 22, SOL - 2 + rng() * 3, teinte(pal.neige, 0.9), 2.5, 0.3);
-
-      // Collisions (boîtes un peu réduites, pour être juste)
-      const gx = LX - 20;
-      const gw = 40;
-      const gy = SOL + y - 24;
-      for (const o of obstacles) {
-        if (gx + gw - 6 > o.x + 4 && gx + 6 < o.x + o.w - 4 && gy + 24 > SOL - o.h + 4) {
-          jeu.fini = true;
-          message = "Chute !";
-          messageT = 99;
-          fx.gerbe(LX, SOL - 10, [pal.neige, pal.accent, pal.accent2], 30, 240);
-          fx.secouer(12);
-          fx.flash(pal.accent, 0.3);
-          break;
-        }
-      }
-      for (const b of bonus) {
-        if (!b.prise && Math.abs(b.x - LX) < 24 && Math.abs(b.y - (gy + 8)) < 26) {
-          b.prise = true;
-          etoiles++;
-          fx.gerbe(b.x, b.y, [pal.accent2, pal.neige], 12, 140, { forme: "etoile", gravite: 0, taille: 3 });
-          fx.flotte(b.x, b.y - 14, "+25", pal.accent2, 16);
-        }
-      }
+      const n = Math.max(1, Math.ceil(dt / PAS - 1e-9));
+      for (let k = 0; k < n && !jeu.fini; k++) pas(dt / n);
+      if (!jeu.fini && y === 0 && Math.floor(temps * 20) % 2 === 0) fx.trace(LX - 22, SOL - 2 + rng() * 3, teinte(pal.neige, 0.9), 2.5, 0.3);
       jeu.score = Math.floor(distance / 12) + etoiles * 25;
     },
     dessiner(g: CanvasRenderingContext2D) {
@@ -175,6 +203,58 @@ export const luge: CreerJeu = ({ pal, rng }) => {
       }
       // Obstacles
       for (const o of obstacles) {
+        if (o.type === "corbeau") {
+          // Corbeau vu de profil, tourné vers la luge, ailes qui battent
+          const cx = o.x + o.w / 2;
+          const cy = SOL - VOL + Math.sin(temps * 6 + o.x * 0.05) * 3;
+          const bat = Math.sin(temps * 16 + o.x) * 9;
+          const aile = (decal: number, coul: string) => {
+            g.fillStyle = coul;
+            g.beginPath();
+            g.moveTo(cx - 6 + decal, cy - 2);
+            g.quadraticCurveTo(cx - 3 + decal, cy - 13 - bat, cx + 11 + decal, cy - 11 - bat * 1.4);
+            g.quadraticCurveTo(cx + 7 + decal, cy - 3, cx + 4 + decal, cy + 1);
+            g.closePath();
+            g.fill();
+            g.stroke();
+          };
+          g.fillStyle = teinte(pal.encre, 0.18);
+          g.beginPath();
+          g.ellipse(cx, SOL - 2, 14, 3, 0, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = pal.encre;
+          g.lineWidth = 1.5;
+          aile(4, "rgb(18, 18, 28)");
+          g.fillStyle = "rgb(30, 30, 42)";
+          g.beginPath();
+          g.moveTo(cx + 9, cy - 1);
+          g.lineTo(cx + 21, cy - 4);
+          g.lineTo(cx + 20, cy + 5);
+          g.closePath();
+          g.fill();
+          g.stroke();
+          g.beginPath();
+          g.ellipse(cx, cy, 13, 7, 0, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.beginPath();
+          g.arc(cx - 11, cy - 3, 6, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.fillStyle = "rgb(245, 190, 60)";
+          g.beginPath();
+          g.moveTo(cx - 16, cy - 5);
+          g.lineTo(cx - 25, cy - 2);
+          g.lineTo(cx - 16, cy);
+          g.closePath();
+          g.fill();
+          g.fillStyle = pal.neige;
+          g.beginPath();
+          g.arc(cx - 12.5, cy - 4.5, 1.7, 0, Math.PI * 2);
+          g.fill();
+          aile(-2, "rgb(36, 36, 50)");
+          continue;
+        }
         if (o.type === "bonhomme") bonhomme(g, pal, o.x + o.w / 2, SOL - 24, 50, pal.accent);
         else {
           const n = o.type === "double" ? 2 : 1;
