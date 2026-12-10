@@ -154,7 +154,7 @@ export function construire(r: Recap): Planche[] {
           </div>
           <Fondu apres={2.4} className="space-y-[1.4cqw]">
             <p className="recap-phrase">
-              Ton heure : <b>{pic}&nbsp;h</b>
+              Ton heure&nbsp;: <b>{pic}&nbsp;h</b>
               {trait && (
                 <>
                   {" "}
@@ -164,7 +164,7 @@ export function construire(r: Recap): Planche[] {
             </p>
             <p className="recap-petit">
               {pluriel(p.jours, "jour")} de présence
-              {p.record ? `, record le ${date(p.record.jour)} : ${duree(p.record.minutes)}` : ""}.
+              {p.record ? `, record le ${date(p.record.jour)}\u00a0: ${duree(p.record.minutes)}` : ""}.
             </p>
             {trait && <p className="recap-petit">{TRAITS[trait].phrase(trait === "nuit" ? p.nuit : p.matin)}</p>}
           </Fondu>
@@ -206,7 +206,7 @@ export function construire(r: Recap): Planche[] {
           </div>
           {m.meilleure && (
             <Fondu apres={1.8} className="recap-phrase">
-              La plus dure : <b>« {m.meilleure.titre} »</b>, rang {m.meilleure.rang}
+              La plus dure&nbsp;: <b>«&nbsp;{m.meilleure.titre}&nbsp;»</b>, rang&nbsp;{m.meilleure.rang}
               {m.meilleure.prime ? `, ${z(m.meilleure.prime)} à la clé` : ""}.
             </Fondu>
           )}
@@ -259,7 +259,7 @@ export function construire(r: Recap): Planche[] {
               <div className="recap-recu">
                 <p className="text-[3cqw] uppercase tracking-[0.12em] opacity-70">Ta plus grosse folie</p>
                 <p className="flex items-baseline justify-between gap-[3cqw] pt-[1.5cqw] text-[4.4cqw] font-semibold">
-                  <span className="min-w-0 truncate">{a.achat_max.nom}</span>
+                  <span className="min-w-0 break-words">{a.achat_max.nom}</span>
                   <span className="shrink-0">{z(a.achat_max.prix)}</span>
                 </p>
                 <p className="pt-[1.5cqw] text-[3cqw] opacity-75">
@@ -354,14 +354,14 @@ export function construire(r: Recap): Planche[] {
           <Fondu apres={1.9} className="recap-phrase space-y-[1cqw]">
             {msg.canal ? (
               <p>
-                Ton repaire : <b>{msg.canal}</b>
+                Ton repaire&nbsp;: <b>{msg.canal}</b>
               </p>
             ) : msg.prive ? (
               <p>Surtout en messages privés</p>
             ) : null}
             {msg.jour_semaine ? (
               <p>
-                Ton jour : <b>le {JOURS[msg.jour_semaine - 1]}</b>
+                Ton jour&nbsp;: <b>le {JOURS[msg.jour_semaine - 1]}</b>
               </p>
             ) : null}
           </Fondu>
@@ -449,7 +449,7 @@ export function construire(r: Recap): Planche[] {
   const j = r.jeux;
   const cases: { nom: string; gros: string; detail: string }[] = [];
   if (j.roue.tours > 0)
-    cases.push({ nom: "Roue du jour", gros: nb(j.roue.tours), detail: `tours, série record de ${pluriel(j.roue.serie_max, "jour")}${j.roue.lot_max ? ` · gros lot : ${j.roue.lot_max}` : ""}` });
+    cases.push({ nom: "Roue du jour", gros: nb(j.roue.tours), detail: `tours, série record de ${pluriel(j.roue.serie_max, "jour")}${j.roue.lot_max ? ` · gros lot\u00a0: ${j.roue.lot_max}` : ""}` });
   if (j.avent)
     cases.push({ nom: "Calendrier de l'avent", gros: `${j.avent.rang}${j.avent.rang === 1 ? "er" : "e"}`, detail: `sur ${pluriel(j.avent.joueurs, "joueur")} · ${nb(j.avent.points)} points` });
   const nd = j.defis.victoires + j.defis.defaites + j.defis.nuls;
@@ -539,7 +539,7 @@ export function construire(r: Recap): Planche[] {
           )}
           {favorite && (
             <Fondu apres={1.8} className="recap-phrase">
-              Ta préférée : <b>{favorite}</b>.
+              Ta préférée&nbsp;: <b>{favorite}</b>.
             </Fondu>
           )}
           {s.mariage && (
@@ -588,7 +588,7 @@ export function construire(r: Recap): Planche[] {
         </Fondu>
         {r.profil.trait && (
           <Fondu apres={1.9} className="recap-petit">
-            Et {TRAITS[r.profil.trait].nom.toLowerCase()} : {TRAITS[r.profil.trait].phrase(r.profil.trait === "nuit" ? r.presence.nuit : r.presence.matin).toLowerCase()}
+            Et {TRAITS[r.profil.trait].nom.toLowerCase()}&nbsp;: {TRAITS[r.profil.trait].phrase(r.profil.trait === "nuit" ? r.presence.nuit : r.presence.matin).toLowerCase()}
           </Fondu>
         )}
       </>

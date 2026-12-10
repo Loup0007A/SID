@@ -85,7 +85,7 @@ export const nb = (n: number | null | undefined) => Math.round(Number(n ?? 0)).t
 export const z = (n: number | null | undefined) => `${nb(n)} z`;
 
 /** « 15 juillet ». */
-export const date = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+export const date = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }).replace(" ", "\u00a0");
 
 /** « 3 h 29 » ou « 42 min ». */
 export const duree = (minutes: number) =>
