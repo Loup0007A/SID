@@ -112,7 +112,6 @@ export function TrollLayer({ nickname }: { nickname: string }) {
       clearInterval(poll);
       window.removeEventListener(TROLLS_REFRESH_EVENT, onLaunched);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh]);
 
   // Au chargement puis à chaque changement de page.

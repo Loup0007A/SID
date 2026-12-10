@@ -213,30 +213,30 @@ export default function SandboxPage() {
       <form onSubmit={create} className="glass-card space-y-4 p-6">
         <h2 className="font-display text-lg uppercase">Nouveau compte de test</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className={labelClass}>Surnom (facultatif)</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Surnom (facultatif)</span>
             <input className={inputClass} placeholder="Testeur-XXXX" maxLength={40} value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Durée</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Durée</span>
             <select className={inputClass} value={form.hours} onChange={(e) => setForm({ ...form, hours: Number(e.target.value) })}>
               {DURATIONS.map((d) => (
                 <option key={d.hours} value={d.hours}>{d.label}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Rang</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Rang</span>
             <select className={inputClass} value={form.rank} onChange={(e) => setForm({ ...form, rank: e.target.value })}>
               {["E", "D", "C", "B", "A", "S"].map((r) => (
                 <option key={r} value={r}>Rang {r}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Zénis de départ</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Zénis de départ</span>
             <input type="number" min={0} max={1000000} className={inputClass} value={form.balance} onChange={(e) => setForm({ ...form, balance: e.target.value })} />
-          </div>
+          </label>
         </div>
 
         <div className="space-y-2">

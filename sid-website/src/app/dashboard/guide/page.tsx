@@ -303,7 +303,7 @@ export default function GuidePage() {
                   </button>
                 )}
                 {c.href && (
-                  <Link href={c.href} scroll={false} className="ml-auto font-mono text-[11px] uppercase tracking-wide text-paper/60 hover:text-blue">
+                  <Link href={c.href} scroll={false} className="-my-2 ml-auto py-2 font-mono text-[11px] uppercase tracking-wide text-paper/60 hover:text-blue">
                     Ouvrir la page →
                   </Link>
                 )}

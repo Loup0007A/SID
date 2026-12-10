@@ -31,7 +31,8 @@ const COMMUNS = {
   "components/Epingles.tsx": ALL,
   "lib/brand.ts": ALL,
   "lib/glitch.ts": ALL,
-  "brand/glitch.ts": ALL,
+  // Dossier Central : liens par « @/components/Lien » (préchargement au survol, Lot 104).
+  "brand/glitch.ts": PAGES,
   "brand/props.ts": ALL,
   "brand/jsx-runtime.ts": ALL,
   "brand/jsx-dev-runtime.ts": ALL,

@@ -173,29 +173,31 @@ export default function EconomiePage() {
           {eco.basket.length === 0 ? (
             <p className="font-body text-sm text-paper/60">Aucun achat relevé ces 14 derniers jours.</p>
           ) : (
-            <table className="w-full font-mono text-xs">
-              <thead>
-                <tr className="text-left text-[10px] uppercase text-paper/50">
-                  <th className="pb-1 font-normal">Objet</th>
-                  <th className="pb-1 text-right font-normal">Prix payé</th>
-                  <th className="pb-1 text-right font-normal">Écart</th>
-                  <th className="pb-1 text-right font-normal">Dépensé</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {eco.basket.map((b) => {
-                  const c = change(Number(b.price), b.ref == null ? null : Number(b.ref));
-                  return (
-                    <tr key={b.name}>
-                      <td className="max-w-[12rem] truncate py-1.5 font-body text-sm text-paper/90">{b.name}</td>
-                      <td className="bourse-num py-1.5 text-right text-paper">{z(b.price)}</td>
-                      <td className={`bourse-num py-1.5 text-right ${tone(c == null ? null : -c)}`}>{c == null ? "—" : `${arrow(c)} ${pct(c, 1)}`}</td>
-                      <td className="bourse-num py-1.5 text-right text-paper/70">{zk(b.spend)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="-mx-1 overflow-x-auto px-1">
+              <table className="w-full font-mono text-xs">
+                <thead>
+                  <tr className="text-left text-[10px] uppercase text-paper/50">
+                    <th className="pb-1 font-normal">Objet</th>
+                    <th className="whitespace-nowrap pb-1 pl-2 text-right font-normal">Prix payé</th>
+                    <th className="whitespace-nowrap pb-1 pl-2 text-right font-normal">Écart</th>
+                    <th className="whitespace-nowrap pb-1 pl-2 text-right font-normal">Dépensé</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {eco.basket.map((b) => {
+                    const c = change(Number(b.price), b.ref == null ? null : Number(b.ref));
+                    return (
+                      <tr key={b.name}>
+                        <td className="max-w-[6.5rem] truncate py-1.5 font-body text-sm text-paper/90 sm:max-w-[12rem]" title={b.name}>{b.name}</td>
+                        <td className="bourse-num whitespace-nowrap py-1.5 pl-2 text-right text-paper">{z(b.price)}</td>
+                        <td className={`bourse-num whitespace-nowrap py-1.5 pl-2 text-right ${tone(c == null ? null : -c)}`}>{c == null ? "—" : `${arrow(c)} ${pct(c, 1)}`}</td>
+                        <td className="bourse-num whitespace-nowrap py-1.5 pl-2 text-right text-paper/70">{zk(b.spend)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

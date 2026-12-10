@@ -129,54 +129,54 @@ export default function RegisterPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className={labelClass}>Prénom (IRL)</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Prénom (IRL)</span>
             <input required className={inputClass} value={form.firstName} onChange={(e) => update("firstName", e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Nom (IRL)</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Nom (IRL)</span>
             <input required className={inputClass} value={form.lastName} onChange={(e) => update("lastName", e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Surnom</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Surnom</span>
             <input required className={inputClass} value={form.nickname} onChange={(e) => update("nickname", e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Âge</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Âge</span>
             <input type="number" min={0} className={inputClass} value={form.age} onChange={(e) => update("age", e.target.value)} />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Rôle voulu</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Rôle voulu</span>
             <input className={inputClass} value={form.desiredRole} onChange={(e) => update("desiredRole", e.target.value)} placeholder="Ex : Agent de terrain, Éclaireur…" />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Armes</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Armes</span>
             <input className={inputClass} value={form.weapons} onChange={(e) => update("weapons", e.target.value)} />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Équipement</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Équipement</span>
             <input className={inputClass} value={form.equipment} onChange={(e) => update("equipment", e.target.value)} />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Description du personnage</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Description du personnage</span>
             <textarea rows={4} className={inputClass} value={form.description} onChange={(e) => update("description", e.target.value)} />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Photo de profil</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Photo de profil</span>
             <input
               type="file"
               accept="image/*"
               onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
               className="w-full font-body text-sm text-paper"
             />
-          </div>
+          </label>
 
-          <div className="space-y-1 sm:col-span-2 border-t border-white/10 pt-4">
-            <label className={labelClass}>Email (identifiant de connexion)</label>
+          <label className="space-y-1 sm:col-span-2 border-t border-white/10 pt-4 block">
+            <span className={labelClass}>Email (identifiant de connexion)</span>
             <input type="email" required className={inputClass} value={form.email} onChange={(e) => update("email", e.target.value)} />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Mot de passe</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Mot de passe</span>
             <input
               type="password"
               required
@@ -185,7 +185,7 @@ export default function RegisterPage() {
               value={form.password}
               onChange={(e) => update("password", e.target.value)}
             />
-          </div>
+          </label>
         </div>
 
         <label className="flex items-start gap-2 font-body text-sm text-paper/80">

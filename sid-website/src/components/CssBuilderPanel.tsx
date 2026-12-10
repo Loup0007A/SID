@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import type { CssBuilderOptions, AnimationPreset, BorderStyle, BackgroundMode } from "@/lib/profileCssBuilder";
 import { ANIMATION_LABELS } from "@/lib/profileCssBuilder";
 import { labelClass, inputClass } from "@/lib/ui";
@@ -29,9 +30,10 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
           type="color"
           value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#8fb3d9"}
           onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
           className="h-9 w-12 cursor-pointer rounded border border-paper-dark bg-transparent p-0.5"
         />
-        <input className={`${inputClass} flex-1`} value={value} onChange={(e) => onChange(e.target.value)} placeholder="#8fb3d9" />
+        <input className={`${inputClass} flex-1`} value={value} onChange={(e) => onChange(e.target.value)} placeholder="#8fb3d9" aria-label={`${label} (code couleur)`} />
       </div>
     </div>
   );
@@ -54,12 +56,14 @@ function SliderField({
   unit?: string;
   onChange: (v: number) => void;
 }) {
+  const id = useId();
   return (
     <div className="space-y-1">
-      <label className={labelClass}>
+      <label htmlFor={id} className={labelClass}>
         {label} — <span className="text-paper">{value}{unit}</span>
       </label>
       <input
+        id={id}
         type="range"
         min={min}
         max={max}

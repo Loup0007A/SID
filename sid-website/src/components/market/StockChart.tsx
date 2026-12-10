@@ -209,7 +209,6 @@ export function StockChart({ businessId, index = false, height = 340, defaultRan
   const linePath = useMemo(() => {
     if (!geo || pts.length === 0) return "";
     return pts.map((p, i) => `${i ? "L" : "M"}${geo.x(i).toFixed(1)},${geo.y(p.c).toFixed(1)}`).join(" ");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo, pts]);
   const areaPath = linePath && geo ? `${linePath} L${geo.x(pts.length - 1).toFixed(1)},${(PAD.t + priceH).toFixed(1)} L${geo.x(0).toFixed(1)},${(PAD.t + priceH).toFixed(1)} Z` : "";
   const vmax = Math.max(1, ...pts.map((p) => p.v));
@@ -251,7 +250,7 @@ export function StockChart({ businessId, index = false, height = 340, defaultRan
                   setHover(null);
                   setRange(r);
                 }}
-                className={`rounded-md px-2.5 py-1 font-mono text-[11px] ${range === r ? "bg-white/15 text-paper" : "text-paper/55 hover:text-paper"}`}
+                className={`periode-bouton rounded-md px-2.5 py-1 font-mono text-[11px] ${range === r ? "bg-white/15 text-paper" : "text-paper/55 hover:text-paper"}`}
               >
                 {r}
               </button>

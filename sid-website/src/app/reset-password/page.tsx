@@ -92,8 +92,9 @@ export default function ResetPasswordPage() {
         <h1 className="font-display text-2xl uppercase tracking-wide">Nouveau mot de passe</h1>
 
         <div className="space-y-1">
-          <label className="font-mono text-xs uppercase tracking-wide">Nouveau mot de passe</label>
+          <label htmlFor="nouveau-mot-de-passe" className="font-mono text-xs uppercase tracking-wide">Nouveau mot de passe</label>
           <input
+            id="nouveau-mot-de-passe"
             type="password"
             required
             minLength={8}
@@ -104,8 +105,9 @@ export default function ResetPasswordPage() {
           />
         </div>
         <div className="space-y-1">
-          <label className="font-mono text-xs uppercase tracking-wide">Confirmation</label>
+          <label htmlFor="confirmation-mot-de-passe" className="font-mono text-xs uppercase tracking-wide">Confirmation</label>
           <input
+            id="confirmation-mot-de-passe"
             type="password"
             required
             minLength={8}

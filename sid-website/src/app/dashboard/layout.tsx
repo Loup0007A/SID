@@ -184,7 +184,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Identité du jeu et rubriques masquées (Lot 77) : la page arrive avec la
   // configuration mise en cache par le serveur (5 min) ; on la relit une fois
   // pour appliquer tout de suite un changement fait depuis Modération.
-  const [, bumpBrand] = useState(0);
+  const [brandVersion, bumpBrand] = useState(0);
   useEffect(() => {
     createClient()
       .rpc("public_config")
@@ -198,12 +198,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
 
   // Titre de l'onglet : la page en cours (pratique avec plusieurs onglets et
-  // dans l'historique du navigateur).
+  // dans l'historique du navigateur). Next remet le titre de ses métadonnées
+  // quand elles arrivent après coup (quelques secondes après l'ouverture) :
+  // on le repose aussitôt.
   useEffect(() => {
     const t = pageTitle(pathname);
-    document.title = t ? `${brandify(t)} · ${BRAND.name}` : `${BRAND.name} — ${BRAND.site}`;
+    const voulu = t ? `${brandify(t)} · ${BRAND.name}` : `${BRAND.name} — ${BRAND.site}`;
+    const poser = () => {
+      if (document.title !== voulu) document.title = voulu;
+    };
+    poser();
     rememberPage(pathname + window.location.search);
-  }, [pathname]);
+    const obs = new MutationObserver(poser);
+    obs.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => obs.disconnect();
+  }, [pathname, brandVersion]);
 
   // Tâches planifiées (sondages programmés, rappels d'enchère…) : une fois
   // par minute tant qu'un onglet est visible ; la base ne les lance pas plus

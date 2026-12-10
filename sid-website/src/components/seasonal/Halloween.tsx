@@ -4,7 +4,6 @@ import "./seasonal-decor.css";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSiteDecor } from "@/components/seasonal/siteDecor";
-import { HalloweenScene } from "./scenes";
 import { Glyph } from "@/components/icons/SidIcon";
 
 /**
@@ -75,15 +74,6 @@ function Cobweb() {
         </g>
       </g>
     </svg>
-  );
-}
-
-function Moon() {
-  return (
-    <div className="hw-moon-wrap" aria-hidden>
-      <div className="hw-moon" />
-      <div className="hw-cloud" />
-    </div>
   );
 }
 

@@ -128,10 +128,10 @@ export default function BankPage() {
           </p>
         )}
         <div className="flex flex-wrap gap-3">
-          <div className="flex-1 space-y-1">
-            <label className={labelClass}>Déposer</label>
+          <label className="flex-1 space-y-1 block">
+            <span className={labelClass}>Déposer</span>
             <input type="number" min={0} className={inputClass} value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} />
-          </div>
+          </label>
           <button
             onClick={() =>
               run(
@@ -147,10 +147,10 @@ export default function BankPage() {
           </button>
         </div>
         <div className="flex flex-wrap gap-3">
-          <div className="flex-1 space-y-1">
-            <label className={labelClass}>Demander un retrait</label>
+          <label className="flex-1 space-y-1 block">
+            <span className={labelClass}>Demander un retrait</span>
             <input type="number" min={0} className={inputClass} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
-          </div>
+          </label>
           <button
             onClick={() =>
               run(
@@ -182,10 +182,10 @@ export default function BankPage() {
         </p>
         {rates?.loan != null && <p className="font-mono text-xs text-red-light">Taux du jour : {pct(rates.loan, 3)} par jour.</p>}
         <div className="flex flex-wrap gap-3">
-          <div className="flex-1 space-y-1">
-            <label className={labelClass}>Emprunter</label>
+          <label className="flex-1 space-y-1 block">
+            <span className={labelClass}>Emprunter</span>
             <input type="number" min={0} className={inputClass} value={borrowAmount} onChange={(e) => setBorrowAmount(e.target.value)} />
-          </div>
+          </label>
           <button
             onClick={() =>
               run(
@@ -202,10 +202,10 @@ export default function BankPage() {
         </div>
         {(wallet?.debt_principal ?? 0) > 0 && (
           <div className="flex flex-wrap gap-3">
-            <div className="flex-1 space-y-1">
-              <label className={labelClass}>Rembourser</label>
+            <label className="flex-1 space-y-1 block">
+              <span className={labelClass}>Rembourser</span>
               <input type="number" min={0} className={inputClass} value={repayAmount} onChange={(e) => setRepayAmount(e.target.value)} />
-            </div>
+            </label>
             <button
               onClick={() =>
                 run(

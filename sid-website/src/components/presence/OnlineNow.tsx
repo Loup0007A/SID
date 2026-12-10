@@ -40,16 +40,18 @@ export function OnlineNow() {
   }, [supabase]);
 
   useEffect(() => {
-    // Laisse le temps au premier signal de présence d'arriver.
-    const first = setTimeout(load, 700);
+    // Premier chargement dès le premier signal de présence (on se voit dans
+    // la liste tout de suite) ; s'il tarde, au bout d'1,5 s. Une seule requête
+    // au lieu de deux à l'ouverture de l'accueil.
+    let pinged = false;
+    const first = setTimeout(load, 1500);
     const t = setInterval(load, 30_000);
     const onVis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVis);
-    // Premier signal de présence envoyé : on se voit dans la liste tout de suite.
-    let pinged = false;
     const onPing = () => {
       if (pinged) return;
       pinged = true;
+      clearTimeout(first);
       load();
     };
     window.addEventListener(PRESENCE_PINGED_EVENT, onPing);

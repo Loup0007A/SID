@@ -216,17 +216,18 @@ export default function BusinessPage() {
 
       {showCreate && (
         <form onSubmit={handleCreate} className="glass-card space-y-4 p-6">
-          <div className="space-y-1">
-            <label className={labelClass}>Nom de l&apos;entreprise</label>
+          <label className="block space-y-1">
+            <span className={labelClass}>Nom de l&apos;entreprise</span>
             <input required className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Description</label>
+          </label>
+          <label className="block space-y-1">
+            <span className={labelClass}>Description</span>
             <textarea rows={3} className={inputClass} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </div>
+          </label>
           <div className="space-y-1">
-            <label className={labelClass}>Mise de départ</label>
+            <label htmlFor="entreprise-mise" className={labelClass}>Mise de départ</label>
             <input
+              id="entreprise-mise"
               type="number"
               min={minInvestment}
               className={inputClass}
@@ -278,14 +279,16 @@ export default function BusinessPage() {
             return (
               <div key={b.id} className="glass-card space-y-4 p-6">
                 <div className="space-y-2">
-                  <label className={labelClass}>Nom</label>
+                  <label htmlFor={`entreprise-${b.id}-nom`} className={labelClass}>Nom</label>
                   <input
+                    id={`entreprise-${b.id}-nom`}
                     className={inputClass}
                     value={edit.name}
                     onChange={(e) => setEditForm((f) => ({ ...f, [b.id]: { ...edit, name: e.target.value } }))}
                   />
-                  <label className={labelClass}>Description</label>
+                  <label htmlFor={`entreprise-${b.id}-description`} className={labelClass}>Description</label>
                   <textarea
+                    id={`entreprise-${b.id}-description`}
                     rows={2}
                     className={inputClass}
                     value={edit.description}

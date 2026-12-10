@@ -103,7 +103,6 @@ export default function ApplicationsPage() {
 
       <div className="space-y-6">
         {applications.map((a) => {
-          const edit = edits[a.id] ?? {};
           return (
             <div key={a.id} className="glass-card grid grid-cols-1 gap-3 p-6 sm:grid-cols-2">
               <div className="space-y-1">
@@ -115,26 +114,26 @@ export default function ApplicationsPage() {
                 <p className="font-body">{a.age ?? "—"}</p>
               </div>
 
-              <div className="space-y-1">
-                <label className={labelClass}>Surnom</label>
+              <label className="space-y-1 block">
+                <span className={labelClass}>Surnom</span>
                 <input className={inputClass} defaultValue={a.nickname} onChange={(e) => updateEdit(a.id, "nickname", e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <label className={labelClass}>Rôle voulu</label>
+              </label>
+              <label className="space-y-1 block">
+                <span className={labelClass}>Rôle voulu</span>
                 <input className={inputClass} defaultValue={a.desired_role ?? ""} onChange={(e) => updateEdit(a.id, "desired_role", e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <label className={labelClass}>Armes</label>
+              </label>
+              <label className="space-y-1 block">
+                <span className={labelClass}>Armes</span>
                 <input className={inputClass} defaultValue={a.weapons ?? ""} onChange={(e) => updateEdit(a.id, "weapons", e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <label className={labelClass}>Équipement</label>
+              </label>
+              <label className="space-y-1 block">
+                <span className={labelClass}>Équipement</span>
                 <input className={inputClass} defaultValue={a.equipment ?? ""} onChange={(e) => updateEdit(a.id, "equipment", e.target.value)} />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <label className={labelClass}>Description</label>
+              </label>
+              <label className="space-y-1 sm:col-span-2 block">
+                <span className={labelClass}>Description</span>
                 <textarea rows={3} className={inputClass} defaultValue={a.description ?? ""} onChange={(e) => updateEdit(a.id, "description", e.target.value)} />
-              </div>
+              </label>
 
               <div className="flex flex-wrap gap-2 sm:col-span-2">
                 <button onClick={() => saveDetails(a.id)} className="rounded-lg border border-blue px-4 py-2 font-mono text-xs uppercase text-blue hover:bg-blue hover:text-ink">

@@ -129,6 +129,9 @@
 .place-tuile.is-on { background: rgb(var(--accent-2)); box-shadow: var(--ombre-petite); }
 .place-icone { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 12px; background: rgb(var(--creme)); color: rgb(var(--encre)); border: 2px solid rgb(var(--encre)); font-size: 1.1rem; }
 .place-nom { margin-top: 0.25rem; font-family: var(--font-display); font-variation-settings: "wght" 800, "wdth" 82; text-transform: uppercase; }
+/* Téléphone : « Trombinoscope » et « Organigramme » débordaient de leur tuile. */
+.place-nom { max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 420px) { .place-nom { font-size: 0.92rem; } }
 .place-aide { font-size: 0.78rem; line-height: 1.3; opacity: 0.75; }
 .place-etat { margin-top: auto; padding-top: 0.35rem; font: 600 0.68rem/1 var(--font-mono); text-transform: uppercase; opacity: 0.85; }
 .place-etat.is-perso { opacity: 1; color: rgb(var(--c-ok)); }

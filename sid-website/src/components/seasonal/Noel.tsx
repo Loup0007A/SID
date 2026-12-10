@@ -4,7 +4,6 @@ import "./seasonal-decor.css";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { daysUntil, useSiteDecor } from "@/components/seasonal/siteDecor";
-import { NoelScene } from "./scenes";
 import { Glyph } from "@/components/icons/SidIcon";
 
 /**
@@ -97,35 +96,6 @@ export function Sleigh({
         ))}
       </g>
     </svg>
-  );
-}
-
-/** Étoile du berger, en haut à droite. */
-function NorthStar() {
-  return (
-    <svg viewBox="-50 -50 100 100" className="nl-star" aria-hidden>
-      <path
-        className="nl-star-rays"
-        d="M0 -48 L3 -3 L48 0 L3 3 L0 48 L-3 3 L-48 0 L-3 -3 Z"
-      />
-      <path
-        className="nl-star-core"
-        d="M0 -20 L5 -5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5 -5 Z"
-        transform="rotate(45)"
-      />
-      <circle r="4.5" className="nl-star-heart" />
-    </svg>
-  );
-}
-
-/** Flocons qui tombent, en deux ou trois couches (seul le déplacement est animé). */
-function Snowfall() {
-  return (
-    <div className="nl-snow" aria-hidden>
-      <div className="nl-snow-layer nl-snow-far" />
-      <div className="nl-snow-layer nl-snow-mid" />
-      <div className="nl-snow-layer nl-snow-near" />
-    </div>
   );
 }
 

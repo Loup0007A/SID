@@ -235,28 +235,28 @@ export default function MapPage() {
           <p className="font-body text-sm text-paper/70">
             Une seule fois : ensuite, on se déplace par trajets.
           </p>
-          <div className="space-y-1">
-            <label className={labelClass}>Lieu</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Lieu</span>
             <select className={inputClass} value={spawnPlaceId} onChange={(e) => setSpawnPlaceId(e.target.value)}>
               <option value="">— Choisir —</option>
               {places.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Bâtiment (précision optionnelle)</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Bâtiment (précision optionnelle)</span>
             <select className={inputClass} value={spawnBuildingId} onChange={(e) => setSpawnBuildingId(e.target.value)}>
               <option value="">— Aucun —</option>
               {buildings.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Note libre</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Note libre</span>
             <input className={inputClass} value={spawnNote} onChange={(e) => setSpawnNote(e.target.value)} placeholder="Ex : quelque part en forêt…" />
-          </div>
+          </label>
           <label className="flex items-center gap-2 font-mono text-xs">
             <input type="checkbox" className="accent-blue" checked={spawnVisible} onChange={(e) => setSpawnVisible(e.target.checked)} />
             Visible par les autres membres
@@ -315,15 +315,15 @@ export default function MapPage() {
           {!isTraveling && (
             <div data-tuto="carte-trajet" className="glass-card space-y-4 p-6">
               <h2 className="font-display text-lg uppercase">Se déplacer</h2>
-              <div className="space-y-1">
-                <label className={labelClass}>Destination</label>
+              <label className="space-y-1 block">
+                <span className={labelClass}>Destination</span>
                 <select className={inputClass} value={destPlaceId} onChange={(e) => setDestPlaceId(e.target.value)}>
                   <option value="">— Choisir un lieu —</option>
                   {places.filter((p) => p.id !== myPosition.place_id).map((p) => (
                     <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
                   ))}
                 </select>
-              </div>
+              </label>
               {destPlaceId && (
                 <p className="font-mono text-xs text-paper/60">
                   {destEta
@@ -343,19 +343,19 @@ export default function MapPage() {
 
           <div className="glass-card space-y-4 p-6">
             <h2 className="font-display text-lg uppercase">Préférences</h2>
-            <div className="space-y-1">
-              <label className={labelClass}>Bâtiment (précision optionnelle)</label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Bâtiment (précision optionnelle)</span>
               <select className={inputClass} value={prefBuildingId} onChange={(e) => setPrefBuildingId(e.target.value)}>
                 <option value="">— Aucun —</option>
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
               </select>
-            </div>
-            <div className="space-y-1">
-              <label className={labelClass}>Note libre</label>
+            </label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Note libre</span>
               <input className={inputClass} value={prefNote} onChange={(e) => setPrefNote(e.target.value)} placeholder="Ex : quelque part en forêt…" />
-            </div>
+            </label>
             <label className="flex items-center gap-2 font-mono text-xs">
               <input type="checkbox" className="accent-blue" checked={prefVisible} onChange={(e) => setPrefVisible(e.target.checked)} />
               Visible par les autres membres

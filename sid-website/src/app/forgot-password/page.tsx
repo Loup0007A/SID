@@ -55,8 +55,9 @@ export default function ForgotPasswordPage() {
         </p>
 
         <div className="space-y-1">
-          <label className="font-mono text-xs uppercase tracking-wide">Email</label>
+          <label htmlFor="oubli-email" className="font-mono text-xs uppercase tracking-wide">Email</label>
           <input
+            id="oubli-email"
             type="email"
             required
             autoComplete="email"

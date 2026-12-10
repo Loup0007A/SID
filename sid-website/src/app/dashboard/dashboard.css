@@ -2686,3 +2686,12 @@ p:is(.hw-greeting, .nl-greeting, .gc-greeting, .el-greeting, [class*="hd-greetin
 
 /* Fenêtres sombres (fiche d'objet…) : contour et ombre pleine. */
 .shop-sheet { border: var(--trait) solid rgb(var(--encre)); box-shadow: 8px 8px 0 rgb(0 0 0 / 0.35); }
+
+/* Lot 109 : au doigt, les petites commandes gagnent de la hauteur (32 px
+   environ) : filtres des quêtes, périodes du graphique de bourse. */
+@media (pointer: coarse) {
+  .quest-seg button { padding-block: 10px; }
+  .quest-types button { padding-block: 8px; }
+  button.periode-bouton { padding: 8px 12px; }
+}
+

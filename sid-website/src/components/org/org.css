@@ -42,6 +42,7 @@ a.org-card-name:hover, a.org-card-name:focus-visible { color: rgb(var(--c-blue-l
 .org-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; margin-top: 2px; padding-top: 6px; border-top: 1px solid rgb(var(--c-white) / .08); }
 .org-fold { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; white-space: nowrap; font: 11px/1.2 var(--font-mono); color: rgb(var(--c-paper) / 0.93); }
 .org-fold:hover, .org-fold:focus-visible { color: rgb(var(--c-paper)); }
+@media (pointer: coarse) { .org-fold { padding-block: 8px; } }
 .org-chevron { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s; }
 .org-chevron.is-open { transform: rotate(45deg) translate(-1px, -1px); }
 .org-tools { display: inline-flex; gap: 2px; margin-left: auto; }

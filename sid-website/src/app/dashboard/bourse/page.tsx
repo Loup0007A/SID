@@ -289,7 +289,7 @@ function ValuePanel({ row, detail, balance, say, onDone }: { row: MarketRow; det
     const fee = gross * fees.rate;
     const admin = side === "buy" ? q * fees.admin_per_share : 0;
     return { filled: q, gross, fee, admin, net: side === "buy" ? gross + fee + admin : gross - fee };
-  }, [q, L, mode, side, detail, fees]);
+  }, [q, L, mode, side, detail, fees.rate, fees.admin_per_share]);
 
   const crosses = mode === "limit" && L > 0 && ((side === "buy" && bestAsk != null && L >= Number(bestAsk)) || (side === "sell" && bestBid != null && L <= Number(bestBid)));
   const tooFar = mode === "limit" && L > 0 && (L > Number(row.price) * 2 || L < Number(row.price) * 0.5);

@@ -493,16 +493,16 @@ export default function QuestsPage() {
 
       {showForm && (
         <form onSubmit={handleCreate} className="glass-card grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Titre</label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Titre</span>
             <input required className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Description</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Description</span>
             <textarea rows={3} className={inputClass} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Commanditaire (facultatif)</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Commanditaire (facultatif)</span>
             <input
               className={inputClass}
               maxLength={80}
@@ -510,9 +510,9 @@ export default function QuestsPage() {
               value={form.giver}
               onChange={(e) => setForm({ ...form, giver: e.target.value })}
             />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Objectifs (un par ligne, 8 au plus)</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Objectifs (un par ligne, 8 au plus)</span>
             <textarea
               rows={3}
               className={inputClass}
@@ -520,13 +520,13 @@ export default function QuestsPage() {
               value={form.objectives}
               onChange={(e) => setForm({ ...form, objectives: e.target.value })}
             />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Récompense</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Récompense</span>
             <input type="number" min={0} className={inputClass} value={form.reward} onChange={(e) => setForm({ ...form, reward: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Renommée gagnée (vide = calcul automatique façon Elo)</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Renommée gagnée (vide = calcul automatique façon Elo)</span>
             <input
               type="number"
               className={inputClass}
@@ -534,27 +534,27 @@ export default function QuestsPage() {
               value={form.reputationReward}
               onChange={(e) => setForm({ ...form, reputationReward: e.target.value })}
             />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Rang</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Rang</span>
             <select className={inputClass} value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value as QuestDifficulty })}>
               {["E", "D", "C", "B", "A", "S"].map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Type de contrat</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Type de contrat</span>
             <select className={inputClass} value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value as ContractType })}>
               {CONTRACT_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>{t.label}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Échéance</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Échéance</span>
             <input type="date" className={inputClass} value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />
-          </div>
+          </label>
           <div className="space-y-1">
             <label className={labelClass} htmlFor="quete-publication">Publication (vide = tout de suite)</label>
             <input
@@ -572,8 +572,8 @@ export default function QuestsPage() {
               </p>
             )}
           </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Nombre de places (vide = illimité)</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Nombre de places (vide = illimité)</span>
             <input
               type="number"
               min={1}
@@ -581,24 +581,24 @@ export default function QuestsPage() {
               value={form.maxParticipants}
               onChange={(e) => setForm({ ...form, maxParticipants: e.target.value })}
             />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Visibilité</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Visibilité</span>
             <select className={inputClass} value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value as QuestVisibility })}>
               <option value="public">Publique (visible hors du site)</option>
               <option value="members">Membres</option>
               <option value="private">Privée</option>
             </select>
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Lieu sur la carte (optionnel)</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Lieu sur la carte (optionnel)</span>
             <select className={inputClass} value={form.placeId} onChange={(e) => setForm({ ...form, placeId: e.target.value })}>
               <option value="">— Non localisée —</option>
               {places.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
               ))}
             </select>
-          </div>
+          </label>
           <fieldset className="space-y-2 sm:col-span-2">
             <legend className={labelClass}>
               {form.globalPower ? "Puissance à réunir à plusieurs (vide = aucune, sans limite)" : "Prérequis pour prendre la quête (vide = aucun, 100 max)"}

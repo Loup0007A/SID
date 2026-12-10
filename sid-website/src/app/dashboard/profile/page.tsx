@@ -149,8 +149,9 @@ export default function ProfilePage() {
             </div>
           )}
           <div className="flex-1 space-y-2">
-            <label className={labelClass}>Photo de profil</label>
+            <label htmlFor="profil-photo" className={labelClass}>Photo de profil</label>
             <input
+              id="profil-photo"
               type="file"
               accept="image/*"
               onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
@@ -167,26 +168,26 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className={labelClass}>Surnom</label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Surnom</span>
           <input className={inputClass} value={profile.nickname} onChange={(e) => update("nickname", e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <label className={labelClass}>Armes</label>
+        </label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Armes</span>
           <input className={inputClass} value={profile.weapons ?? ""} onChange={(e) => update("weapons", e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <label className={labelClass}>Équipement</label>
+        </label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Équipement</span>
           <input className={inputClass} value={profile.equipment ?? ""} onChange={(e) => update("equipment", e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <label className={labelClass}>Description</label>
+        </label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Description</span>
           <textarea rows={4} className={inputClass} value={profile.description ?? ""} onChange={(e) => update("description", e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <label className={labelClass}>Âge</label>
+        </label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Âge</span>
           <input type="number" className={inputClass} value={profile.age ?? ""} onChange={(e) => update("age", Number(e.target.value))} />
-        </div>
+        </label>
       </div>
 
       {myId && <BirthdaySetting userId={myId} />}

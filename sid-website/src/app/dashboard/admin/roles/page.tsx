@@ -149,24 +149,24 @@ export default function RolesAdminPage() {
           </div>
 
           <form onSubmit={assignRoleToUser} className="glass-card flex flex-wrap items-end gap-3 p-4">
-            <div className="space-y-1">
-              <label className={labelClass}>Membre</label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Membre</span>
               <select className={inputClass} value={assignUser} onChange={(e) => setAssignUser(e.target.value)}>
                 <option value="">Choisir…</option>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>{m.nickname}</option>
                 ))}
               </select>
-            </div>
-            <div className="space-y-1">
-              <label className={labelClass}>Rôle</label>
+            </label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Rôle</span>
               <select className={inputClass} value={assignRole} onChange={(e) => setAssignRole(e.target.value)}>
                 <option value="">Choisir…</option>
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
               </select>
-            </div>
+            </label>
             <button className="rounded-lg bg-red px-4 py-2 font-display text-sm uppercase text-ink hover:bg-red-light">Attribuer</button>
           </form>
         </section>
@@ -198,19 +198,19 @@ export default function RolesAdminPage() {
         <section className="space-y-4">
           <h2 className="font-display text-lg uppercase text-paper">Équipes &amp; systèmes</h2>
           <form onSubmit={createGroup} className="glass-card flex flex-wrap items-end gap-3 p-4">
-            <div className="space-y-1">
-              <label className={labelClass}>Nom</label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Nom</span>
               <input className={inputClass} value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <label className={labelClass}>Type</label>
+            </label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Type</span>
               <select className={inputClass} value={newGroupType} onChange={(e) => setNewGroupType(e.target.value as typeof newGroupType)}>
                 <option value="org_branch">Branche de l&apos;organigramme</option>
                 <option value="quest_team">Équipe de mission</option>
                 <option value="guild_team">Équipe de guilde</option>
                 <option value="other">Autre</option>
               </select>
-            </div>
+            </label>
             <label className="flex items-center gap-2 font-mono text-xs">
               <input type="checkbox" className="accent-blue" checked={newGroupIndependent} onChange={(e) => setNewGroupIndependent(e.target.checked)} />
               Système indépendant

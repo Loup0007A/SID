@@ -231,16 +231,16 @@ export default function ModerationPage() {
           Affichées à chaque membre tant qu&apos;il n&apos;a pas cliqué sur « J&apos;ai compris ».
         </p>
         <form onSubmit={createAnnouncement} className="glass-card space-y-3 p-4">
-          <div className="space-y-1">
-            <label className={labelClass}>Titre</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Titre</span>
             <input required className={inputClass} value={annForm.title} onChange={(e) => setAnnForm((f) => ({ ...f, title: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Message</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Message</span>
             <textarea rows={3} className={inputClass} value={annForm.body} onChange={(e) => setAnnForm((f) => ({ ...f, body: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Niveau</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Niveau</span>
             <select
               className={inputClass}
               value={annForm.severity}
@@ -250,7 +250,7 @@ export default function ModerationPage() {
                 <option key={s} value={s}>{SEVERITY_LABELS[s]}</option>
               ))}
             </select>
-          </div>
+          </label>
           <button className="rounded-lg bg-red px-4 py-2 font-display text-sm uppercase text-ink hover:bg-red-light">
             Publier l&apos;annonce
           </button>
@@ -434,35 +434,35 @@ export default function ModerationPage() {
         </p>
 
         <form onSubmit={issueSanction} className="glass-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className={labelClass}>Membre</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Membre</span>
             <select className={inputClass} value={sanctionForm.userId} onChange={(e) => setSanctionForm((f) => ({ ...f, userId: e.target.value }))}>
               <option value="">Choisir…</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>{m.nickname}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label className={labelClass}>Type</label>
+          </label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Type</span>
             <select className={inputClass} value={sanctionForm.type} onChange={(e) => setSanctionForm((f) => ({ ...f, type: e.target.value as SanctionType }))}>
               {(Object.keys(SANCTION_LABELS) as SanctionType[]).map((t) => (
                 <option key={t} value={t}>{SANCTION_LABELS[t]}</option>
               ))}
             </select>
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <label className={labelClass}>Raison</label>
+          </label>
+          <label className="space-y-1 sm:col-span-2 block">
+            <span className={labelClass}>Raison</span>
             <input className={inputClass} value={sanctionForm.reason} onChange={(e) => setSanctionForm((f) => ({ ...f, reason: e.target.value }))} />
-          </div>
+          </label>
           {sanctionForm.type === "fine" && (
-            <div className="space-y-1">
-              <label className={labelClass}>Montant de l&apos;amende</label>
+            <label className="space-y-1 block">
+              <span className={labelClass}>Montant de l&apos;amende</span>
               <input type="number" min={0} className={inputClass} value={sanctionForm.amount} onChange={(e) => setSanctionForm((f) => ({ ...f, amount: e.target.value }))} />
-            </div>
+            </label>
           )}
-          <div className="space-y-1">
-            <label className={labelClass}>Durée en minutes (vide = définitif)</label>
+          <label className="space-y-1 block">
+            <span className={labelClass}>Durée en minutes (vide = définitif)</span>
             <input
               type="number"
               min={1}
@@ -471,7 +471,7 @@ export default function ModerationPage() {
               onChange={(e) => setSanctionForm((f) => ({ ...f, durationMinutes: e.target.value }))}
               placeholder="Ex : 1440 pour 24h"
             />
-          </div>
+          </label>
           <button className="rounded-lg sm:col-span-2 bg-red py-2 font-display uppercase text-ink hover:bg-red-light">
             Appliquer la sanction
           </button>

@@ -3,7 +3,7 @@
 import "./seasonal-decor.css";
 import "./holidays.css";
 import "./grande-chasse.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "@/components/Lien";
 import { createClient } from "@/lib/supabase/client";
@@ -25,12 +25,6 @@ import { SidIcon } from "@/components/icons/SidIcon";
 export const GC_CALL_EVENT = "sid:gc-call";
 /** Émis par la chasse quand elle est réussie (le tableau se met à jour). */
 export const GC_HUNT_DONE_EVENT = "sid:hunt-done";
-
-// Pseudo-hasard stable (même rendu à chaque affichage).
-const rnd = (i: number, k: number) => {
-  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
 
 function useOn() {
   return !!useSiteDecor()?.grande_chasse;
@@ -59,117 +53,6 @@ function useNight(on: boolean) {
 /* ---------------------------------------------------------------
    Décor de fond + survol
    --------------------------------------------------------------- */
-
-function Campfire() {
-  return (
-    <div className="gc-camp" aria-hidden>
-      <svg viewBox="0 0 360 120" className="gc-camp-svg">
-        {/* Tentes */}
-        <path className="gc-tent gc-tent-far" d="M210 112 L246 52 L282 112 Z" />
-        <path className="gc-tent-door gc-tent-far-door" d="M240 112 L246 84 L252 112 Z" />
-        <path className="gc-tent" d="M20 114 L66 40 L112 114 Z" />
-        <path className="gc-tent-light" d="M58 114 L66 72 L74 114 Z" />
-        <path className="gc-tent-pole" d="M66 40 L66 32 M246 52 L246 46" />
-        {/* Râtelier : lance et arc */}
-        <path className="gc-rack" d="M300 114 L300 70 M330 114 L330 70 M296 80 L334 80 M296 98 L334 98" />
-        <path className="gc-spear" d="M308 114 L322 40 M322 40 L318 50 L326 50 Z" />
-        <path className="gc-bow" d="M338 46 C350 66 350 92 338 112 M338 46 L338 112" />
-        {/* Mât et fanion */}
-        <path className="gc-pole" d="M150 114 L150 30" />
-        <path className="gc-flag" d="M150 32 L186 38 L176 46 L188 54 L150 56 Z" />
-        {/* Feu */}
-        <path className="gc-log" d="M146 114 L190 102 M150 102 L192 114" />
-        <g className="gc-fire">
-          <path className="gc-flame gc-flame-a" d="M170 110 C158 96 164 84 170 74 C172 86 182 90 180 104 C179 108 175 111 170 110 Z" />
-          <path className="gc-flame gc-flame-b" d="M168 110 C162 102 164 94 168 88 C170 96 176 98 175 106 C174 109 171 111 168 110 Z" />
-          <path className="gc-flame gc-flame-c" d="M176 110 C172 104 174 98 178 94 C179 100 183 102 182 107 C181 109 179 110 176 110 Z" />
-        </g>
-        <ellipse className="gc-fire-glow" cx="170" cy="108" rx="70" ry="18" />
-        {/* Marmite */}
-        <path className="gc-pot-stand" d="M150 112 L170 66 L190 112" />
-        <path className="gc-pot" d="M160 86 L180 86 C182 96 178 102 170 102 C162 102 158 96 160 86 Z" />
-      </svg>
-      <div className="gc-sparks">
-        {Array.from({ length: 10 }, (_, i) => (
-          <i
-            key={i}
-            style={{
-              left: `${46 + rnd(i, 1) * 10}%`,
-              animationDelay: `${(-rnd(i, 2) * 3).toFixed(2)}s`,
-              animationDuration: `${(2 + rnd(i, 3) * 2).toFixed(2)}s`,
-              ["--dx" as string]: `${((rnd(i, 4) - 0.5) * 60).toFixed(0)}px`,
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ChasseBack() {
-  const ash = useMemo(
-    () =>
-      Array.from({ length: 22 }, (_, i) => ({
-        left: `${(rnd(i, 1) * 100).toFixed(1)}%`,
-        size: 2 + rnd(i, 2) * 3,
-        dur: 9 + rnd(i, 3) * 10,
-        delay: -rnd(i, 4) * 18,
-        dx: (rnd(i, 5) - 0.5) * 120,
-        warm: rnd(i, 6) > 0.35,
-      })),
-    []
-  );
-  return (
-    <>
-      <div className="gc-sky" />
-      <div className="gc-stars">
-        {Array.from({ length: 26 }, (_, i) => (
-          <i key={i} style={{ left: `${(rnd(i, 7) * 100).toFixed(1)}%`, top: `${(rnd(i, 8) * 38).toFixed(1)}%`, animationDelay: `${(-rnd(i, 9) * 4).toFixed(2)}s` }} />
-        ))}
-      </div>
-      <div className="gc-stars gc-stars-night">
-        {Array.from({ length: 40 }, (_, i) => (
-          <i key={i} style={{ left: `${(rnd(i + 50, 7) * 100).toFixed(1)}%`, top: `${(rnd(i + 50, 8) * 55).toFixed(1)}%`, animationDelay: `${(-rnd(i + 50, 9) * 4).toFixed(2)}s` }} />
-        ))}
-      </div>
-      <div className="gc-sun" />
-      <svg viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" className="gc-land" aria-hidden>
-        <path className="gc-mount-far" d="M0 190 L90 150 L160 172 L260 108 L330 150 L420 128 L520 160 L600 120 L700 150 L780 96 L860 140 L960 118 L1050 150 L1120 126 L1200 146 L1200 300 L0 300 Z" />
-        {/* Volcan */}
-        <path className="gc-volcano" d="M760 230 L880 112 L906 104 L930 112 L1040 230 Z" />
-        <path className="gc-crater" d="M884 112 C892 104 920 104 928 112 C920 116 892 116 884 112 Z" />
-        <path className="gc-lava" d="M904 114 C900 136 910 150 902 176 C912 158 916 140 912 116 Z" />
-        <path className="gc-mount-mid" d="M0 228 L120 186 L210 214 L300 170 L400 204 L520 176 L620 214 L720 190 L800 222 L900 198 L1000 226 L1120 196 L1200 214 L1200 300 L0 300 Z" />
-        {/* Éperon où se tient Brasombre */}
-        <path className="gc-cliff" d="M1010 300 L1030 214 L1062 196 L1100 192 L1124 204 L1140 300 Z" />
-        <g className="gc-perched" transform="translate(1004 116)">
-          <Brasombre pose="perch" width={132} height={88} />
-        </g>
-        <path className="gc-mount-near" d="M0 262 C120 246 240 268 380 254 C520 240 640 266 780 252 C900 240 1020 262 1200 248 L1200 300 L0 300 Z" />
-        {Array.from({ length: 60 }, (_, i) => {
-          const x = i * 20 + rnd(i, 1) * 12;
-          const h = 8 + rnd(i, 2) * 14;
-          return <path key={i} className="gc-grass" d={`M${x} 300 L${x + 2} ${300 - h} L${x + 4} 300 Z M${x + 6} 300 L${x + 9} ${300 - h * 0.7} L${x + 10} 300 Z`} />;
-        })}
-      </svg>
-      <div className="gc-smoke" aria-hidden>
-        <i />
-        <i />
-        <i />
-      </div>
-      <Campfire />
-      <div className="gc-ash" aria-hidden>
-        {ash.map((a, i) => (
-          <i
-            key={i}
-            className={a.warm ? "is-warm" : ""}
-            style={{ left: a.left, width: a.size, height: a.size, animationDuration: `${a.dur.toFixed(1)}s`, animationDelay: `${a.delay.toFixed(1)}s`, ["--dx" as string]: `${a.dx.toFixed(0)}px` }}
-          />
-        ))}
-      </div>
-    </>
-  );
-}
 
 export function ChasseDecor() {
   const on = useOn();

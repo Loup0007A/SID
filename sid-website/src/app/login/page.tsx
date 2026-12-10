@@ -65,8 +65,9 @@ export default function LoginPage() {
         </div>
 
         <div className="space-y-1">
-          <label className="font-mono text-xs uppercase tracking-wide">Identifiant (email)</label>
+          <label htmlFor="connexion-email" className="font-mono text-xs uppercase tracking-wide">Identifiant (email)</label>
           <input
+            id="connexion-email"
             type="email"
             required
             autoComplete="email"
@@ -78,13 +79,14 @@ export default function LoginPage() {
 
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="font-mono text-xs uppercase tracking-wide">Mot de passe</label>
+            <label htmlFor="connexion-mot-de-passe" className="font-mono text-xs uppercase tracking-wide">Mot de passe</label>
             <Link href="/forgot-password" className="inline-block py-1 font-mono text-[10px] uppercase text-blue underline">
               Mot de passe oublié ?
             </Link>
           </div>
           <div className="relative">
             <input
+              id="connexion-mot-de-passe"
               type={showPassword ? "text" : "password"}
               required
               autoComplete="current-password"
