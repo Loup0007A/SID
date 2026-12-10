@@ -1,8 +1,20 @@
-/** Défis entre agents (Lot 110, migration 0145). */
+/** Défis entre agents (Lot 110 / 111, migrations 0145 et 0146). */
 
 export type DefiAgent = { id: string; nickname: string; avatar_url: string | null };
 
-export type DefiStatut = "manche1" | "ouvert" | "manche2" | "termine" | "annule" | "expire" | "refuse";
+/** La manche d'un agent qui a relevé un défi. */
+export type Manche = {
+  id: string;
+  statut: "en_cours" | "terminee";
+  score: number | null;
+  /** null : égalité (ou manche en cours). */
+  gagnant: string | null;
+  gain: number | null;
+  /** Raison d'une manche non comptée (pour ses deux joueurs seulement). */
+  motif: string | null;
+  fin: string | null;
+  agent: DefiAgent;
+};
 
 export type Defi = {
   id: string;
@@ -11,17 +23,16 @@ export type Defi = {
   lanceur: DefiAgent;
   adversaire: DefiAgent | null;
   mise: number;
+  places: number;
   message: string | null;
-  statut: DefiStatut;
-  score_lanceur: number | null;
-  score_adversaire: number | null;
-  /** Raison d'une manche non comptée (seulement pour ses joueurs). */
-  motif: string | null;
-  gagnant: string | null;
-  gain: number | null;
-  expire_at: string | null;
+  statut: "ouvert" | "clos";
+  score_lanceur: number;
+  expire_at: string;
   created_at: string;
-  termine_at: string | null;
+  clos_at: string | null;
+  /** Places prises (manches jouées ou en cours). */
+  prises: number;
+  manches: Manche[];
 };
 
 export type DefiJeu = {
@@ -30,35 +41,90 @@ export type DefiJeu = {
   consigne: string;
   record: { score: number; nickname: string } | null;
   mon_record: number | null;
+  /** Essais gratuits qui restent aujourd'hui sur ce jeu. */
+  restants: number;
+};
+
+export type Essai = {
+  id: string;
+  jeu: string;
+  score: number | null;
+  statut: "terminee" | "rejetee";
+  motif: string | null;
+  fin: string | null;
+  jour: string;
+  credit: boolean;
+  utilisable: boolean;
+};
+
+export type Resultat = {
+  manche: string;
+  defi: string;
+  jeu: string;
+  nom: string;
+  mise: number;
+  /** J'avais lancé ce défi. */
+  lanceur: boolean;
+  autre: DefiAgent | null;
+  mon_score: number | null;
+  son_score: number | null;
+  gagnant: string | null;
+  gain: number | null;
+  motif: string | null;
+  fin: string;
+};
+
+export type Dernier = {
+  manche: string;
+  nom: string;
+  mise: number;
+  lanceur: string;
+  agent: string;
+  score_lanceur: number;
+  score_agent: number;
+  gagnant: "lanceur" | "agent" | null;
+  fin: string;
 };
 
 export type Palmares = { victoires: number; defaites: number; nuls: number; gains: number };
 
 export type DefisEtat = {
-  config: { actif: boolean; mise_max: number; commission: number; delai_heures: number; ouverts_max: number };
-  moi: { id: string; bac_a_sable: boolean; solde: number | null; palmares: Palmares };
+  config: {
+    actif: boolean;
+    mise_max: number;
+    commission: number;
+    delai_heures: number;
+    ouverts_max: number;
+    essais_jour: number;
+    places_max: number;
+  };
+  moi: { id: string; bac_a_sable: boolean; solde: number | null; credits: number; palmares: Palmares };
   jeux: DefiJeu[];
+  essais: Essai[];
+  boutique: { id: string; name: string; price: number; essais: number } | null;
+  en_poche: { power: number; quantity: number }[];
   agents: DefiAgent[];
   a_relever: Defi[];
-  en_cours: Defi[];
-  mes_resultats: Defi[];
-  derniers: Defi[];
+  mes_defis: Defi[];
+  manches_en_cours: { manche: string; debut: string; defi: Defi }[];
+  resultats: Resultat[];
+  derniers: Dernier[];
   classement: (DefiAgent & Palmares)[];
 };
 
-/** Réponse de defi_score / defi_abandonner. */
-export type DefiResultat = {
-  ok?: boolean;
-  motif?: string | null;
-  score?: number;
-  statut: DefiStatut;
-  expire_at?: string;
-  gagnant?: string | null;
-  gain?: number;
-  egalite?: boolean;
-  score_lanceur?: number;
-  score_adversaire?: number;
+/** Réponse de defi_terminer / defi_manche_abandonner. */
+export type MancheResultat = {
+  gagnant: string | null;
+  gain: number;
+  egalite: boolean;
+  score: number;
+  a_battre: number;
+  motif: string | null;
+  lanceur: string;
 };
+
+/** Réponse de defi_essai_terminer. */
+export type EssaiResultat = { essai: string; ok: boolean; motif: string | null; score: number; restants: number; credits: number };
 
 export const nombre = (n: number | null | undefined) => Math.round(Number(n ?? 0)).toLocaleString("fr-FR");
 export const zenis = (n: number | null | undefined) => `${nombre(n)} z`;
@@ -73,3 +139,10 @@ export function dans(iso: string | null, maintenant = Date.now()) {
   const h = Math.floor(min / 60);
   return h <= 72 ? `dans ${h} h` : `dans ${Math.round(h / 24)} jours`;
 }
+
+/** Sans accents ni majuscules, pour la recherche. */
+export const plat = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();

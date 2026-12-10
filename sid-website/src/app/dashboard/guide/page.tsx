@@ -115,7 +115,7 @@ const CHAPTERS: Chapter[] = [
     icon: "swords",
     href: "/dashboard/defis",
     body: () =>
-      "Un **défi** se joue sur un des mini-jeux du calendrier de l'avent. Tu choisis le jeu, un adversaire (ou tout le S.I.D.) et une **mise** facultative, puis tu joues ta manche : ton score devient celui à battre.\n\nL'autre a 48 h (délai réglé par l'état-major) pour relever le défi en misant autant. Il joue **la même partie**, aux mêmes obstacles, une seule fois. Le meilleur score emporte les deux mises, moins une petite commission pour la caisse commune ; à égalité, chacun reprend la sienne.\n\nAbandonner sa manche : pour le lanceur, le défi est annulé et la mise rendue ; pour celui qui relève, la manche compte 0.",
+      "Un **défi** se joue sur un des mini-jeux du calendrier de l'avent ; la page les classe par famille, avec une courte description et une recherche.\n\nChoisis un jeu et fais tes **essais** : trois par jour et par jeu, puis ceux de l'objet « Essais de défi » de la boutique. Défie ensuite avec le score d'un de tes essais : un agent, ou tout le S.I.D. en disant combien d'agents peuvent le relever. Chacun mise autant et joue **la même partie**, aux mêmes obstacles, une seule fois. Le meilleur score emporte la mise de la manche, moins une petite commission pour la caisse commune ; à égalité, chacun reprend la sienne.\n\nUn défi que personne n'a relevé peut être supprimé : ta mise t'est rendue. Une manche abandonnée compte 0.",
   },
   {
     id: "style",
@@ -145,7 +145,7 @@ const LEXIQUE: [string, string][] = [
   ["Quête localisée", "Une quête liée à un lieu de la carte : elle se prend sur place, et une heure là-bas la valide."],
   ["Raid", "Un appel à l'aide aux Donjons, que les autres agents rejoignent."],
   ["Farce", "Le pouvoir d'un titre équipé, utilisé sur un autre agent."],
-  ["Défi", "Un duel sur un mini-jeu : même partie pour les deux joueurs, le meilleur score emporte les mises."],
+  ["Défi", "Un duel sur un mini-jeu : même partie pour tous les joueurs, le meilleur score emporte la mise."],
   ["Caisse commune", "Ce que rapportent l'impôt et la TVA, redistribué chaque semaine."],
 ];
 

@@ -71,7 +71,13 @@ create table if not exists public.defis (
 create index if not exists defis_attente_idx on public.defis (statut, expire_at) where statut in ('manche1', 'ouvert', 'manche2');
 create index if not exists defis_lanceur_idx on public.defis (lanceur, created_at desc);
 create index if not exists defis_adversaire_idx on public.defis (adversaire, created_at desc);
-create index if not exists defis_termines_idx on public.defis (termine_at desc) where statut = 'termine';
+-- (0146 retire la colonne termine_at : l'index n'est créé que si elle existe,
+-- pour que la 0145 se relance après la 0146.)
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'defis' and column_name = 'termine_at') then
+    create index if not exists defis_termines_idx on public.defis (termine_at desc) where statut = 'termine';
+  end if;
+end $$;
 
 alter table public.defis_config enable row level security;
 alter table public.defis enable row level security;
@@ -186,12 +192,14 @@ returns text
 language sql stable security definer set search_path = public
 as $$ select coalesce((select nom from public.avent_jeux where jeu = p_jeu), p_jeu) $$;
 
--- Le défi, pour l'affichage. Jamais la graine.
+-- Le défi, pour l'affichage. Jamais la graine. (plpgsql : son corps n'est pas
+-- vérifié à la création, la 0145 se relance donc après la 0146.)
 create or replace function public._defi_json(d public.defis, p_moi uuid)
 returns jsonb
-language sql stable security definer set search_path = public
+language plpgsql stable security definer set search_path = public
 as $$
-  select jsonb_build_object(
+begin
+  return jsonb_build_object(
     'id', d.id, 'jeu', d.jeu, 'nom', public._defi_nom(d.jeu),
     'lanceur', (select jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar_url', p.avatar_url) from public.profiles p where p.id = d.lanceur),
     'adversaire', (select jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar_url', p.avatar_url) from public.profiles p where p.id = d.adversaire),
@@ -200,6 +208,7 @@ as $$
     'motif', case when p_moi = d.lanceur then d.motif_lanceur when p_moi = d.adversaire then d.motif_adversaire end,
     'gagnant', d.gagnant, 'gain', d.gain,
     'expire_at', d.expire_at, 'created_at', d.created_at, 'termine_at', d.termine_at);
+end;
 $$;
 
 -- Règlement d'un défi dont les deux manches sont jouées. p_prevenir :

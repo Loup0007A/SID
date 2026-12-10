@@ -28,7 +28,7 @@ drop policy if exists "purchases_insert" on public.purchases;
 -- ---------------------------------------------------------------- 2. Effets
 alter table public.shop_items drop constraint if exists shop_items_effect_check;
 alter table public.shop_items add constraint shop_items_effect_check
-  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key'));
+  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key')) not valid;  -- not valid : se relance même avec des effets ajoutés plus tard (0137, 0146)
 alter table public.shop_items add column if not exists effect_value int;
 -- Boîtes chanceuses (section 1) : déclarées ici, les gardes ci-dessous les lisent.
 alter table public.shop_items add column if not exists kind text not null default 'item';
@@ -39,7 +39,7 @@ alter table public.shop_items add column if not exists box_buyers int not null d
 
 alter table public.member_consumables drop constraint if exists member_consumables_effect_check;
 alter table public.member_consumables add constraint member_consumables_effect_check
-  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key'));
+  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key')) not valid;
 -- Puissance de l'exemplaire (heures de bouclier, points de renommée), 0 sinon.
 alter table public.member_consumables add column if not exists power int not null default 0;
 do $$

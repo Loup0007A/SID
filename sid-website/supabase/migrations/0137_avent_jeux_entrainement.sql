@@ -163,10 +163,10 @@ $$;
 -- ---------------------------------------------------------------------
 alter table public.shop_items drop constraint if exists shop_items_effect_check;
 alter table public.shop_items add constraint shop_items_effect_check
-  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key', 'avent_essais'));
+  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key', 'avent_essais')) not valid;  -- not valid : se relance même avec l'effet defi_essais (0146)
 alter table public.member_consumables drop constraint if exists member_consumables_effect_check;
 alter table public.member_consumables add constraint member_consumables_effect_check
-  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key', 'avent_essais'));
+  check (effect in ('reset_cooldowns', 'heal_injury', 'prank_shield', 'fame', 'envers_key', 'avent_essais')) not valid;
 
 create or replace function public._shop_effect_power(p_effect text, p_value int)
 returns int

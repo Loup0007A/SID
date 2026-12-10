@@ -13,14 +13,17 @@ type Admin = {
   commission: number;
   delai_heures: number;
   ouverts_max: number;
-  stats: { en_attente: number; joues_7j: number; joues: number; mises_7j: number; commission_totale: number; rejets_7j: number };
+  essais_jour: number;
+  places_max: number;
+  objet: { id: string; name: string; price: number; actif: boolean } | null;
+  stats: { en_attente: number; joues_7j: number; joues: number; mises_7j: number; commission_totale: number; rejets_7j: number; essais_7j: number };
 };
 
 export function DefisAdmin() {
   const supabase = useMemo(() => createClient(), []);
   const [d, setD] = useState<Admin | null>(null);
   const [absent, setAbsent] = useState(false);
-  const [f, setF] = useState({ actif: true, mise_max: "", commission: "", delai_heures: "", ouverts_max: "" });
+  const [f, setF] = useState({ actif: true, mise_max: "", commission: "", delai_heures: "", ouverts_max: "", essais_jour: "", places_max: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -35,6 +38,8 @@ export function DefisAdmin() {
       commission: String(Math.round(Number(a.commission) * 1000) / 10),
       delai_heures: String(a.delai_heures),
       ouverts_max: String(a.ouverts_max),
+      essais_jour: String(a.essais_jour ?? 3),
+      places_max: String(a.places_max ?? 10),
     });
   }, [supabase]);
   useEffect(() => {
@@ -52,11 +57,13 @@ export function DefisAdmin() {
         commission: Number(f.commission.replace(",", ".")) / 100,
         delai_heures: Number(f.delai_heures),
         ouverts_max: Number(f.ouverts_max),
+        essais_jour: Number(f.essais_jour),
+        places_max: Number(f.places_max),
       },
     });
     setBusy(false);
     if (error) {
-      setMsg({ ok: false, text: error.message.includes("check") ? "Valeur hors limites (commission 0 à 25 %, délai 1 à 336 h, 1 à 50 défis)." : error.message });
+      setMsg({ ok: false, text: error.message.includes("check") ? "Valeur hors limites (commission 0 à 25 %, délai 1 à 336 h, 1 à 50 défis, 1 à 20 essais, 1 à 50 places)." : error.message });
       return;
     }
     setMsg({ ok: true, text: "Réglages enregistrés." });
@@ -71,8 +78,8 @@ export function DefisAdmin() {
     <section className="space-y-6">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          ["En attente", String(s.en_attente)],
-          ["Duels joués (7 j)", `${s.joues_7j} / ${s.joues} en tout`],
+          ["Défis ouverts", String(s.en_attente)],
+          ["Manches jouées (7 j)", `${s.joues_7j} / ${s.joues} en tout`],
           ["Mises en jeu (7 j)", zenis(s.mises_7j)],
           ["Commission versée", zenis(s.commission_totale)],
         ].map(([k, v]) => (
@@ -84,7 +91,7 @@ export function DefisAdmin() {
       </dl>
       {s.rejets_7j > 0 && (
         <p className="font-body text-sm text-paper/80">
-          {s.rejets_7j} manche{s.rejets_7j > 1 ? "s" : ""} refusée{s.rejets_7j > 1 ? "s" : ""} par le contrôle des scores cette semaine.
+          {s.rejets_7j} essai{s.rejets_7j > 1 ? "s" : ""} ou manche{s.rejets_7j > 1 ? "s" : ""} refusé{s.rejets_7j > 1 ? "s" : ""} par le contrôle des scores cette semaine.
         </p>
       )}
 
@@ -106,11 +113,22 @@ export function DefisAdmin() {
           <input type="number" min={1} max={336} step={1} value={f.delai_heures} onChange={(e) => setF({ ...f, delai_heures: e.target.value })} className={inputClass} />
         </label>
         <label className="block space-y-1">
-          <span className={labelClass}>Défis en attente par agent</span>
+          <span className={labelClass}>Défis ouverts par agent</span>
           <input type="number" min={1} max={50} step={1} value={f.ouverts_max} onChange={(e) => setF({ ...f, ouverts_max: e.target.value })} className={inputClass} />
         </label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Essais par jour et par jeu</span>
+          <input type="number" min={1} max={20} step={1} value={f.essais_jour} onChange={(e) => setF({ ...f, essais_jour: e.target.value })} className={inputClass} />
+        </label>
+        <label className="block space-y-1">
+          <span className={labelClass}>Adversaires par défi (au plus)</span>
+          <input type="number" min={1} max={50} step={1} value={f.places_max} onChange={(e) => setF({ ...f, places_max: e.target.value })} className={inputClass} />
+        </label>
         <p className="font-body text-xs text-paper/70 sm:col-span-2">
-          La commission est prise sur le pot du gagnant et versée à la caisse commune ; rien n&apos;est pris en cas d&apos;égalité.
+          La commission est prise sur le pot de chaque manche gagnée et versée à la caisse commune ; rien n&apos;est pris en cas d&apos;égalité.
+          {d.objet
+            ? ` Essais en plus : objet « ${d.objet.name} » à ${zenis(d.objet.price)}${d.objet.actif ? "" : " (retiré de la vente)"}, réglable dans la boutique.`
+            : " Aucun objet « Essais de défi » dans la boutique : crée-en un (effet Essais de défi) pour en proposer."}
         </p>
         {msg && (
           <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "font-body text-sm text-paper sm:col-span-2" : "font-body text-sm text-red-light sm:col-span-2"}>
