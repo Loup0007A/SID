@@ -54,6 +54,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   { key: "chat", href: "/dashboard/chat", label: "Messagerie", description: "Messages privés et groupes", emoji: "💬", icon: "chat", group: "espace", section: "chat" },
   { key: "notifications", href: "/dashboard/notifications", label: "Notifications", description: "Tout ce qui t'est arrivé récemment", emoji: "🔔", icon: "bell", group: "espace" },
   { key: "titles", href: "/dashboard/titles", label: "Titres", description: "Titres secrets et pouvoirs de farce", emoji: "🏅", icon: "medal", group: "espace" },
+  { key: "recap", href: "/dashboard/recap", label: "Récap de l'année", description: "Ton année au S.I.D., déclassifiée planche par planche", emoji: "🎬", icon: "film", group: "espace" },
   { key: "guide", href: "/dashboard/guide", label: "Guide", description: "Le manuel du S.I.D. et tes premiers pas", emoji: "📖", icon: "book", group: "espace" },
   { key: "devlog", href: "/dashboard/devlog", label: "Devlog", description: "Les nouveautés du site", emoji: "📝", icon: "memo", group: "espace" },
   { key: "settings", href: "/dashboard/settings", label: "Réglages", description: "Apparence, notifications, confidentialité, compte", emoji: "⚙️", icon: "gear", group: "espace" },

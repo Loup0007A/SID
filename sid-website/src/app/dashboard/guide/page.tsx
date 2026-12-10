@@ -155,6 +155,7 @@ const FAQ: [string, string][] = [
   ["À quoi sert le rapport de mission ?", "Une fois une mission prise, raconte ce que ton personnage a fait (« Rédiger mon rapport de mission » sous la quête). Le commanditaire le lit avant de valider, et les rapports des missions validées entrent dans les Chroniques du S.I.D., en bas de la page des quêtes."],
   ["Comment trouver vite une page, un membre, une quête ?", "La loupe en haut de chaque page. Tape quelques lettres, même sans accents, puis touche le résultat voulu (Entrée ouvre le premier)."],
   ["C'est quoi le « Rapport de la semaine » de l'accueil ?", "Le bilan des sept derniers jours, publié chaque vendredi à 18 h : argent gagné et dépensé, renommée, titres, nouvelles quêtes, nouveaux agents, nouveautés du Comptoir. « Classer le rapport » le range jusqu'au vendredi suivant."],
+  ["Où revoir mon année ?", "Dans « Récap de l'année » (Mon espace) : ton dossier en planches à faire défiler, puis une fiche à enregistrer en image. Les comparaisons (« dans les 10 % ») restent anonymes : personne d'autre ne voit tes chiffres."],
   ["Je ne peux plus rien acheter.", "Ton solde est négatif (intérêts d'emprunt). Rembourse à la Banque, ou attends tes prochains revenus."],
   ["Mon trajet ne finit pas.", "Il continue même page fermée ; le compte à rebours est sur la page Carte. Une notification t'attend à l'arrivée."],
   ["Une simulation est grisée.", "Elle est en travaux ou suspendue, tu as atteint la limite du jour, ou tu es blessé (Donjons)."],

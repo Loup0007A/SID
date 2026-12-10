@@ -1,0 +1,831 @@
+/* Récap de l'année (Lot 112) : le dossier de l'agent, déclassifié planche par planche. */
+
+.recap {
+  --kraft: #e2b55a;
+  --kraft-fonce: #b4842f;
+  --encre: #1a140b;
+  --papier: #f6f0e0;
+  --bille: #2337b4;
+  --signal: #c8261f;
+  --tampon: #6b2c94;
+  --veille: #04130c;
+  --phosphore: #57ffa6;
+  --tapis: #0c5638;
+  --vert-de-gris: #1c4741;
+  --fluo: #ff4fa3;
+  --stencil: "SID Stencil", "Arial Narrow", Impact, sans-serif;
+  --mono-r: var(--font-mono), ui-monospace, monospace;
+  --corps-r: var(--font-body), system-ui, sans-serif;
+}
+
+/* ---- Scène et carte ------------------------------------------------ */
+.recap-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 9070;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--fond) 30%, #050403);
+  transition: background-color 0.6s ease;
+  touch-action: manipulation;
+}
+.recap-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--fond) 55%, transparent), transparent 70%);
+  opacity: 0.8;
+}
+
+.recap-carte {
+  position: relative;
+  width: min(100vw, calc(100dvh * 9 / 16));
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: var(--corps-r);
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pinch-zoom;
+  outline: none;
+  transition:
+    background-color 0.5s ease,
+    color 0.5s ease;
+}
+@media (min-width: 640px) and (min-height: 700px) {
+  .recap-carte {
+    width: min(440px, calc((100dvh - 48px) * 9 / 16));
+    height: min(782px, calc(100dvh - 48px));
+    border-radius: 18px;
+    box-shadow:
+      0 40px 90px rgb(0 0 0 / 0.55),
+      0 0 0 1px rgb(255 255 255 / 0.06);
+  }
+}
+
+/* Grain de papier, partout. */
+.recap-carte::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: var(--grain, 0.16);
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.recap-carte.sombre::after {
+  mix-blend-mode: screen;
+  opacity: 0.07;
+}
+
+/* ---- Barre de progression, onglet, commandes ------------------------ */
+.recap-progres {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+}
+.recap-progres span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--texte) 26%, transparent);
+}
+.recap-progres i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: var(--texte);
+}
+.recap-progres .lu i {
+  transform: scaleX(1);
+}
+.recap-progres .en-cours i {
+  animation: recap-remplir var(--duree, 7s) linear forwards;
+}
+.recap-carte.pause .recap-progres .en-cours i {
+  animation-play-state: paused;
+}
+@keyframes recap-remplir {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.recap-haut {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 12px);
+  left: 14px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 500 10.5px/1.2 var(--mono-r);
+  letter-spacing: 0.06em;
+}
+.recap-haut .piece {
+  opacity: 0.85;
+}
+.recap-bouton-rond {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--texte) 10%, transparent);
+}
+.recap-bouton-rond:hover {
+  background: color-mix(in srgb, var(--texte) 20%, transparent);
+}
+.recap-bouton-rond:focus-visible,
+.recap-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Flèches sur grand écran. */
+.recap-fleche {
+  position: absolute;
+  top: 50%;
+  z-index: 61;
+  display: none;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  border-radius: 999px;
+  place-items: center;
+  color: #fff;
+  background: rgb(255 255 255 / 0.1);
+}
+.recap-fleche:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.recap-fleche:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.recap-fleche:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.recap-fleche.avant {
+  left: calc(50% - min(440px, calc((100dvh - 48px) * 9 / 16)) / 2 - 72px);
+}
+.recap-fleche.apres {
+  right: calc(50% - min(440px, calc((100dvh - 48px) * 9 / 16)) / 2 - 72px);
+}
+@media (min-width: 640px) and (min-height: 700px) {
+  .recap-fleche {
+    display: grid;
+  }
+}
+
+/* Appui long : la planche seule. */
+.recap-progres,
+.recap-haut,
+.recap-pied {
+  transition: opacity 0.2s ease;
+}
+.recap-carte.tenu .recap-progres,
+.recap-carte.tenu .recap-haut,
+.recap-carte.tenu .recap-pied {
+  opacity: 0;
+}
+
+/* ---- Planche --------------------------------------------------------- */
+.recap-planche {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4cqw;
+  padding: 26cqw 8cqw 16cqw;
+  background-color: var(--fond);
+  color: var(--texte);
+}
+.recap-planche.haut {
+  justify-content: flex-start;
+}
+
+/* Couverture : le dos de la chemise, l'onglet, puis le rabat rayé. */
+.recap-planche.couverture {
+  background-color: var(--kraft-fonce);
+}
+.recap-planche.couverture::before,
+.recap-planche.couverture::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background-color: var(--kraft);
+}
+.recap-planche.couverture::before {
+  top: 14cqw;
+  left: 6cqw;
+  width: 42cqw;
+  height: 9cqw;
+  border-radius: 2.6cqw 2.6cqw 0 0;
+}
+.recap-planche.couverture::after {
+  inset: 21.5cqw 0 0;
+  border-radius: 0 3cqw 0 0;
+  background-image:
+    linear-gradient(90deg, rgb(0 0 0 / 0.07), transparent 4cqw),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--encre) 10%, transparent) 0 1px, transparent 1px 7.2cqw);
+  box-shadow: 0 -0.5cqw 1.2cqw rgb(0 0 0 / 0.12);
+}
+
+/* Changement de planche : la nouvelle feuille est posée sur la pile, ou retirée pour revenir. */
+.recap-planche.dessus {
+  z-index: 3;
+  box-shadow: -2cqw 0 6cqw rgb(0 0 0 / 0.35);
+  animation: recap-poser-feuille 0.55s cubic-bezier(0.2, 0.75, 0.15, 1) both;
+}
+.recap-planche.dessus.retire {
+  animation-name: recap-retirer-feuille;
+  animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  animation-duration: 0.45s;
+}
+.recap-planche.dessous {
+  z-index: 1;
+}
+@keyframes recap-poser-feuille {
+  from {
+    transform: translate(108%, 3%) rotate(7deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes recap-retirer-feuille {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translate(108%, 3%) rotate(7deg);
+  }
+}
+.recap-pied {
+  position: absolute;
+  left: 8cqw;
+  right: 8cqw;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  font: 500 2.6cqw/1.2 var(--mono-r);
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.recap-sur {
+  font: 500 3.6cqw/1.25 var(--mono-r);
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+.recap-phrase {
+  font: 500 5.4cqw/1.28 var(--corps-r);
+  text-wrap: balance;
+}
+.recap-phrase b {
+  font-weight: 800;
+}
+.recap-petit {
+  font: 500 3.9cqw/1.4 var(--corps-r);
+  opacity: 0.92;
+  text-wrap: pretty;
+}
+.recap-geant {
+  font-family: var(--stencil);
+  font-weight: 900;
+  font-size: 30cqw;
+  line-height: 0.84;
+  letter-spacing: -0.005em;
+  font-variant-numeric: tabular-nums;
+}
+.recap-geant small {
+  font-size: 0.36em;
+  font-weight: 800;
+  margin-left: 0.08em;
+}
+.recap-titre {
+  font-family: var(--stencil);
+  font-weight: 900;
+  font-size: 15cqw;
+  line-height: 0.88;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.recap-moyen {
+  font-family: var(--stencil);
+  font-weight: 800;
+  font-size: 9cqw;
+  line-height: 0.95;
+}
+
+/* Caviardage : une barre noire qui se retire pour révéler. */
+.recap-caviar {
+  position: relative;
+  display: inline-block;
+}
+.recap-caviar::after {
+  content: "";
+  position: absolute;
+  inset: 0.02em -0.08em;
+  background: var(--barre, #100c06);
+  transform-origin: 100% 50%;
+  animation: recap-decaviarder 0.75s cubic-bezier(0.75, 0, 0.2, 1) var(--retard, 0.45s) forwards;
+}
+@keyframes recap-decaviarder {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Apparitions secondaires : un simple fondu, décalé. */
+.recap-fondu {
+  opacity: 0;
+  animation: recap-fondre 0.6s ease var(--retard, 0.9s) forwards;
+}
+@keyframes recap-fondre {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Tampon encreur. */
+.recap-tampon {
+  display: inline-block;
+  padding: 0.26em 0.5em 0.1em;
+  white-space: nowrap;
+  border: 0.12em solid currentColor;
+  border-radius: 0.18em;
+  box-shadow: inset 0 0 0 0.05em currentColor;
+  font-family: var(--stencil);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--encre-tampon, var(--accent));
+  transform: rotate(var(--rot, -8deg));
+  filter: url(#recap-encre);
+  opacity: 0;
+  animation: recap-tamponner 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) var(--retard, 1.2s) forwards;
+}
+@keyframes recap-tamponner {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--rot, -8deg)) scale(2.4);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(var(--rot, -8deg)) scale(0.93);
+  }
+  100% {
+    opacity: 0.94;
+    transform: rotate(var(--rot, -8deg)) scale(1);
+  }
+}
+.recap-carte.secousse {
+  animation: recap-secouer 0.28s ease-out;
+}
+@keyframes recap-secouer {
+  25% {
+    transform: translate(-2px, 1px);
+  }
+  50% {
+    transform: translate(2px, -1px);
+  }
+  75% {
+    transform: translate(-1px, 0);
+  }
+}
+
+/* Trames de fond. */
+.trame-points {
+  background-image: radial-gradient(color-mix(in srgb, var(--texte) 16%, transparent) 1.2px, transparent 1.4px);
+  background-size: 9px 9px;
+}
+.trame-grille {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--texte) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--texte) 9%, transparent) 1px, transparent 1px);
+  background-size: 8cqw 8cqw;
+}
+.trame-lignes {
+  background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--texte) 10%, transparent) 0 1px, transparent 1px 7.2cqw);
+}
+
+/* ---- Graphiques ------------------------------------------------------ */
+.recap-barres rect.b {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+  animation: recap-monter 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) calc(var(--i) * 50ms + var(--retard, 0.6s)) forwards;
+}
+.recap-barres rect.neg {
+  transform-origin: 50% 0%;
+}
+@keyframes recap-monter {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.recap-radar .balai {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+  animation: recap-tourner 2.2s cubic-bezier(0.4, 0, 0.3, 1) 0.3s 1 both;
+}
+.recap-radar .secteur {
+  opacity: 0;
+  animation: recap-fondre 0.3s ease forwards;
+  animation-delay: calc(var(--i) * 90ms + 0.35s);
+}
+@keyframes recap-tourner {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.recap-bande {
+  display: flex;
+  height: 9cqw;
+  border-radius: 1.5cqw;
+  overflow: hidden;
+  box-shadow: 0 0 0 0.6cqw color-mix(in srgb, var(--texte) 90%, transparent);
+}
+.recap-bande span {
+  flex-grow: 0;
+  transform-origin: left;
+  animation: recap-elargir 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 120ms + 0.7s) both;
+}
+@keyframes recap-elargir {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.recap-epingle {
+  position: absolute;
+  width: 4.4cqw;
+  height: 4.4cqw;
+  margin: -4.4cqw 0 0 -2.2cqw;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg) scale(0);
+  background: var(--accent);
+  box-shadow: 0 0.8cqw 1.4cqw rgb(0 0 0 / 0.25);
+  animation: recap-planter 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) calc(var(--i) * 140ms + 0.6s) forwards;
+}
+.recap-epingle::after {
+  content: "";
+  position: absolute;
+  inset: 1.3cqw;
+  border-radius: 50%;
+  background: var(--fond);
+}
+@keyframes recap-planter {
+  to {
+    transform: rotate(-45deg) scale(1);
+  }
+}
+
+/* Carte de recrue, reflet holographique. */
+.recap-recrue {
+  position: relative;
+  border-radius: 3cqw;
+  padding: 5cqw;
+  aspect-ratio: 5 / 7;
+  width: 42cqw;
+  color: var(--encre);
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.55) 45%, transparent 60%) 0 0 / 250% 100%,
+    conic-gradient(from 200deg at 30% 30%, #ffd86b, #ff8fb8, #8fd3ff, #b6ffb0, #ffd86b);
+  box-shadow:
+    0 0 0 1.2cqw var(--papier),
+    0 3cqw 6cqw rgb(0 0 0 / 0.35);
+  animation:
+    recap-retourner 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both,
+    recap-reflet 2.6s ease-in-out 1.4s infinite;
+}
+@keyframes recap-retourner {
+  from {
+    transform: perspective(600px) rotateY(180deg) scale(0.8);
+    opacity: 0;
+  }
+  to {
+    transform: perspective(600px) rotateY(0) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes recap-reflet {
+  50% {
+    background-position: 100% 0, 0 0;
+  }
+}
+
+/* Reçu (plus gros achat). */
+.recap-recu-ombre {
+  filter: drop-shadow(0 1.2cqw 1.4cqw rgb(0 0 0 / 0.2));
+}
+.recap-recu {
+  position: relative;
+  padding: 4cqw 5cqw 6cqw;
+  background: #fffdf6;
+  color: var(--encre);
+  font-family: var(--mono-r);
+  transform: rotate(1.5deg);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 4cqw 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 4cqw 100%;
+}
+
+/* Bouton du récap. */
+.recap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 0.7em 1.2em;
+  border-radius: 999px;
+  font: 800 4.2cqw/1 var(--corps-r);
+  background: var(--texte);
+  color: var(--fond);
+}
+.recap-btn.plein {
+  width: 100%;
+}
+.recap-btn.creux {
+  background: transparent;
+  color: var(--texte);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* ---- Fiche finale ---------------------------------------------------- */
+.recap-planche.fiche {
+  gap: 4cqw;
+  padding: 19cqw 7cqw 8cqw;
+}
+.recap-fiche {
+  position: relative;
+  padding: 6cqw 5cqw 12cqw 12.5cqw;
+  color: var(--encre);
+  background-color: var(--papier);
+  background-image:
+    linear-gradient(90deg, transparent 9.2cqw, rgb(179 33 27 / 0.4) 9.2cqw 9.6cqw, transparent 9.6cqw),
+    repeating-linear-gradient(180deg, transparent 0 7cqw, rgb(35 55 180 / 0.14) 7cqw 7.3cqw);
+  box-shadow:
+    0 0.6cqw 0 rgb(0 0 0 / 0.08),
+    0 3cqw 7cqw rgb(0 0 0 / 0.32);
+  transform: rotate(-1.4deg);
+  animation: recap-glisser-fiche 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+}
+@keyframes recap-glisser-fiche {
+  from {
+    opacity: 0;
+    transform: translateY(40cqw) rotate(5deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-1.4deg);
+  }
+}
+.recap-fiche .entete {
+  font: 500 2.9cqw/1.2 var(--mono-r);
+  letter-spacing: 0.03em;
+  opacity: 0.8;
+}
+.recap-fiche .annee {
+  font-family: var(--stencil);
+  font-weight: 900;
+  font-size: 20cqw;
+  line-height: 0.8;
+  color: #b3211b;
+}
+.recap-fiche .nom {
+  font: 800 6cqw/1.05 var(--corps-r);
+  overflow-wrap: anywhere;
+}
+.recap-fiche .profil {
+  font-family: var(--stencil);
+  font-weight: 900;
+  font-size: 8.4cqw;
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: var(--bille);
+}
+.recap-fiche dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3.4cqw 4cqw;
+  margin-top: 4cqw;
+}
+.recap-fiche dd {
+  font-family: var(--stencil);
+  font-weight: 900;
+  line-height: 0.9;
+  white-space: nowrap;
+}
+.recap-fiche dt {
+  font: 500 2.7cqw/1.25 var(--mono-r);
+  opacity: 0.8;
+  margin-top: 0.8cqw;
+}
+.recap-trombone {
+  position: absolute;
+  top: -4.4cqw;
+  left: 2.6cqw;
+  width: 5cqw;
+  height: 15cqw;
+  border: 0.8cqw solid #7d8189;
+  border-radius: 2.5cqw;
+  transform: rotate(-8deg);
+}
+.recap-trombone::after {
+  content: "";
+  position: absolute;
+  left: 0.5cqw;
+  right: 0.5cqw;
+  top: 2.2cqw;
+  bottom: -0.8cqw;
+  border: 0.8cqw solid #7d8189;
+  border-bottom: 0;
+  border-radius: 2cqw 2cqw 0 0;
+}
+.recap-actions {
+  display: flex;
+  gap: 3cqw;
+}
+.recap-actions > * {
+  flex: 1;
+}
+.recap-lien {
+  align-self: center;
+  min-height: 40px;
+  padding: 0 4cqw;
+  font: 600 3.7cqw/1 var(--corps-r);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.recap-lien:focus-visible {
+  outline: 3px solid var(--texte);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ---- Page : le dossier posé sur le bureau ----------------------------- */
+.recap-dossier {
+  position: relative;
+  display: block;
+  width: min(100%, 360px);
+  aspect-ratio: 4 / 5;
+  margin-top: 26px;
+  perspective: 1500px;
+  color: var(--encre);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.recap-dossier:disabled {
+  cursor: progress;
+}
+.recap-dossier::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 16px 16px 16px;
+  background: var(--kraft-fonce);
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 0.2),
+    0 34px 70px rgb(0 0 0 / 0.5);
+}
+.recap-dossier:focus-visible {
+  outline: 3px solid var(--kraft);
+  outline-offset: 8px;
+  border-radius: 16px;
+}
+.recap-dossier .onglet {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  height: 30px;
+  padding: 8px 18px 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--kraft-fonce);
+  font: 500 12px/1 var(--mono-r);
+  letter-spacing: 0.04em;
+}
+.recap-dossier .feuille {
+  position: absolute;
+  inset: 14px 12px 20px 10px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 18px, rgb(26 20 11 / 0.88) 18px 27px, transparent 27px 40px) 62% 34px / 30% calc(100% - 70px) no-repeat,
+    repeating-linear-gradient(180deg, rgb(26 20 11 / 0.2) 0 2px, transparent 2px 20px) 22px 36px / calc(100% - 44px) calc(100% - 70px) no-repeat,
+    var(--papier);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transform: rotate(1.8deg) translateX(4%);
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.recap-dossier .couv {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  /* En % (de la largeur du dossier) : des cqw ici viseraient un conteneur parent. */
+  padding: 7% 7% 6.5%;
+  border-radius: 4px 16px 16px 16px;
+  container-type: inline-size;
+  background-color: var(--kraft);
+  background-image:
+    radial-gradient(ellipse at 18% 12%, rgb(255 255 255 / 0.22), transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .22  0 0 0 0 .05  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23f)'/%3E%3C/svg%3E");
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.07),
+    -1px 2px 0 rgb(0 0 0 / 0.12);
+  transform-origin: 0 50%;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.recap-dossier.pret:hover .couv,
+.recap-dossier.pret:focus-visible .couv {
+  transform: rotateY(-16deg);
+}
+.recap-dossier.pret:hover .feuille,
+.recap-dossier.pret:focus-visible .feuille {
+  transform: rotate(3.5deg) translateX(15%);
+}
+.recap-dossier.pret:active .couv {
+  transform: rotateY(-6deg) scale(0.99);
+  transition-duration: 0.15s;
+}
+.recap-dossier .etiquette {
+  align-self: flex-start;
+  max-width: 64%;
+  padding: 2.4cqw 3.4cqw 2.6cqw;
+  border-radius: 2px;
+  background: #fbf7ec;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.16);
+  transform: rotate(-1.2deg);
+}
+.recap-dossier .photo {
+  position: absolute;
+  top: 6cqw;
+  right: 8cqw;
+}
+.recap-dossier .tampon {
+  position: absolute;
+  left: 8cqw;
+  top: 44%;
+}
+.recap-dossier .annee {
+  margin-top: auto;
+  font-family: var(--stencil);
+  font-weight: 900;
+  font-size: 40cqw;
+  line-height: 0.8;
+  letter-spacing: -0.01em;
+  color: #b3211b;
+}
+.recap-dossier .ouvrir {
+  align-self: flex-start;
+  margin-top: 5cqw;
+  padding: 3.2cqw 7cqw 3.4cqw;
+  border-radius: 999px;
+  background: var(--encre);
+  color: var(--kraft);
+  font: 800 4.8cqw/1 var(--corps-r);
+}
+.recap-dossier:not(.pret) .ouvrir {
+  opacity: 0.6;
+}
+
+/* Animations réduites (Réglages → Affichage, ou réglage de l'appareil) : rien ne bouge, la barre de progression continue. */
+:root.calme .recap-planche *,
+:root.calme .recap-planche,
+:root.calme .recap-dossier,
+:root.calme .recap-dossier *,
+:root.calme .recap-carte.secousse {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

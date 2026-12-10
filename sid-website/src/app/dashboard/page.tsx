@@ -25,6 +25,7 @@ import { PinnedShortcuts } from "@/components/PinnedShortcuts";
 import { EpinglesAccueil } from "@/components/EpinglesAccueil";
 import { PollSpotlight } from "@/components/polls/PollSpotlight";
 import { DailyWheel, useWheelAvailable } from "@/components/wheel/DailyWheel";
+import { RecapBandeau } from "@/components/recap/RecapBandeau";
 
 export default function DashboardHome() {
   const supabase = createClient();
@@ -126,6 +127,8 @@ export default function DashboardHome() {
       {profile && <EpinglesAccueil />}
 
       <TutoInvite />
+
+      {profile && <RecapBandeau />}
 
       {profile && !profile.sandbox_expires_at && <SinceLastVisit userId={profile.id} />}
 
