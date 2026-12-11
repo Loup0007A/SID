@@ -75,6 +75,9 @@ from synthe import (
     synth_pince,
 )
 
+from nuances import nuance, vivifie
+from synthe import SR
+
 QUEUE = 3.5
 
 
@@ -103,7 +106,9 @@ class Partition:
 
     def joue(self, piste: str, son: np.ndarray, mesure: int, pos: float, pan: float = 0.0, gain: float = 1.0, humain: float = 0.004) -> None:
         t = self.t(mesure, pos) + (self.rng.normal(0, humain) if humain else 0)
-        self.table.pose(piste, son, max(0.0, t), pan, gain)
+        son = vivifie(son, nuance(self, mesure, pos, son.shape[-1] / SR))
+        # Une note un peu en avance sur le tout premier temps part un peu après (et non pile à 0).
+        self.table.pose(piste, son, abs(t), pan, gain)
 
     def vel(self, v: float, ecart: float = 0.06) -> float:
         return float(np.clip(v + self.rng.normal(0, ecart), 0.05, 1.0))

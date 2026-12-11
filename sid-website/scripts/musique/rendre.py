@@ -23,12 +23,13 @@ from scipy.io import wavfile
 from evenements import EVENEMENTS
 from evenements2 import EVENEMENTS2
 from morceaux import MORCEAUX
+from nuances import debut
 from synthe import SR
 
 ICI = Path(__file__).resolve().parent
 SORTIE = ICI.parent.parent / "public" / "musique"
 # À augmenter quand un morceau change : le nom du fichier change avec (cache d'un an).
-VERSION = 3
+VERSION = 4
 
 
 def encode(st: np.ndarray, chemin: Path) -> None:
@@ -50,6 +51,7 @@ def main() -> None:
     for cle, (titre, fabrique) in {**MORCEAUX, **EVENEMENTS, **EVENEMENTS2}.items():
         if args and cle not in args:
             continue
+        debut(cle)
         st, boucle = fabrique()
         # Fin du fichier : les dernières notes qui sonnent encore s'éteignent sans clic.
         st[:, -int(0.4 * SR) :] *= np.linspace(1, 0, int(0.4 * SR)) ** 2
