@@ -42,6 +42,20 @@ def vers_accord(n: int, permises: set[int]) -> int:
     return n
 
 
+def gamme_mesure(gamme: set[int], acc: Accord) -> set[int]:
+    """La gamme de la mesure : les notes de l'accord remplacent leurs voisines à un demi-ton."""
+    tons = pc(acc.basse, *acc.voix)
+    g = {x for x in gamme if x in acc.permises or not any((x - t) % 12 in (1, 11) for t in tons)}
+    return g | tons
+
+
+def notes_sures(acc: Accord) -> set[int]:
+    """Notes permises qui ne frottent pas (demi-ton) contre une voix de l'accord."""
+    tons = pc(*acc.voix)
+    sures = {x for x in acc.permises if not any((x - t) % 12 in (1, 11) for t in tons if t != x)}
+    return sures or acc.permises
+
+
 def melodie(
     A: list[Accord],
     gamme: set[int],
@@ -51,8 +65,14 @@ def melodie(
     bas: int,
     haut: int,
     tpm: int = 4,
+    nom: str | None = None,
 ) -> list[tuple[int, float, float, int]]:
-    """plan : un élément par mesure, nom de motif, (nom, décalage en demi-tons de l'appui) ou None (silence)."""
+    """plan : un élément par mesure, nom de motif, (nom, décalage en demi-tons de l'appui) ou None (silence).
+    `nom` : l'harmonie du morceau est d'abord enrichie (harmonie.prepare), la mélodie suit les nouveaux accords."""
+    if nom:
+        from harmonie import prepare
+
+        prepare(nom, A, [], tpm)
     forts = {0.0, 2.0} if tpm == 4 else {0.0, 3.0} if tpm == 6 else {0.0}
     longue = 1.99 if tpm == 6 else 0.99
     notes = []
@@ -60,15 +80,16 @@ def melodie(
     for m, item in enumerate(plan, 1):
         if item is None:
             continue
-        nom, decal = (item, 0) if isinstance(item, str) else item
+        motif, decal = (item, 0) if isinstance(item, str) else item
         acc = A[m - 1]
         tons = [n for n in range(bas, haut + 1) if n % 12 in pc(acc.basse, *acc.voix)]
         cible = appui + decal
         appui = min(tons, key=lambda n: (abs(n - cible), n))
-        for pos, d, k in motifs[nom]:
-            n = pas_gamme(appui, k, gamme) if k else appui
+        g = gamme_mesure(gamme, acc)
+        for pos, d, k in motifs[motif]:
+            n = pas_gamme(appui, k, g) if k else appui
             if float(pos) in forts or d >= longue:
-                n = vers_accord(n, acc.permises)
+                n = vers_accord(n, notes_sures(acc))
             while n > haut + 3:
                 n -= 12
             while n < bas - 3:

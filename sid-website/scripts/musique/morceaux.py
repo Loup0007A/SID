@@ -109,7 +109,11 @@ class Partition:
 
 
 def verifie(nom: str, melodie: list[tuple], accords: list[Accord], tpm: int) -> int:
-    """Signale les notes longues ou sur un temps fort qui sortent de l'accord."""
+    """Enrichit l'harmonie (harmonie.prepare, Lot 118), puis signale les notes
+    longues ou sur un temps fort qui sortent de l'accord."""
+    from harmonie import prepare
+
+    prepare(nom, accords, melodie, tpm)
     fautes = 0
     forts = {0.0, 2.0} if tpm == 4 else {0.0, 3.0} if tpm == 6 else {0.0}
     longue = 1.99 if tpm == 6 else 0.99
@@ -126,7 +130,10 @@ def pc(*notes: int) -> set[int]:
 
 
 def mixe(p: Partition, reglages: dict[str, tuple[float, float, float]], rev: dict) -> np.ndarray:
-    """reglages : piste -> (gain, envoi réverb, envoi écho)."""
+    """reglages : piste -> (gain, envoi réverb, envoi écho). Ajoute d'abord le contre-chant (harmonie.ornements)."""
+    from harmonie import ornements
+
+    reglages = ornements(p, reglages)
     n = p.table.n
     sec = np.zeros((2, n))
     envoi_rev = np.zeros((2, n))

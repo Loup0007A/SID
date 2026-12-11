@@ -486,7 +486,7 @@ def scene_ouverte() -> tuple[np.ndarray, float]:
     for m in range(1, 17):
         acc = A[m - 1]
         r = acc.basse
-        sept = 10 if acc is not CMAJ7_S else 11
+        sept = 11 if (r + 11) % 12 in {n % 12 for n in acc.voix} else 10
         for pos, ecart, d, v in ((0, 0, 0.45, 0.9), (0.75, 12, 0.2, 0.6), (1.5, sept, 0.2, 0.55), (2, 0, 0.4, 0.8), (2.75, 7, 0.2, 0.6), (3, 12, 0.2, 0.55), (3.5, sept, 0.4, 0.7)):
             p.joue("basse", basse_mediator(mtof(r + ecart), d * b, p.vel(v)), m, pos, humain=0.002)
         for pos in (0.5, 1.25, 1.5, 2.5, 3.25, 3.5):
@@ -508,7 +508,7 @@ def scene_ouverte() -> tuple[np.ndarray, float]:
             p.joue("hh", charleston(0.28 if i % 2 == 0 else 0.14, ouvert=(i == 14), graine=m * 19 + i), m, i * 0.25, pan=0.3, humain=0.002)
         # Section de cuivres : ponctuations dans la première moitié.
         if m <= 8:
-            frappes = [(1.5, 0.2), (1.75, 0.35), (3.0, 0.4)] if acc is EM9_S else [(0.75, 0.25), (2.5, 0.5)]
+            frappes = [(1.5, 0.2), (1.75, 0.35), (3.0, 0.4)] if m % 2 else [(0.75, 0.25), (2.5, 0.5)]
             for pos, d in frappes:
                 for note in acc.voix[1:]:
                     p.joue("cuivres", cuivre(mtof(note + 12), d * b, p.vel(0.75)), m, pos, pan=0.1)

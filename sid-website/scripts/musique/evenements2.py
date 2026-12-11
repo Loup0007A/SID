@@ -125,7 +125,7 @@ def lettre() -> tuple[np.ndarray, float]:
     A = [G, G, D7, D7, D7, D7, G, G, G, G7, C, C, A7, D7, G, D7, G, B7, Em, Em, A7, D7, G, G, C, Cm, G, E7, A7, D7, G, D7]
     motifs = {"a": [(0, 2, 0), (2, 1, 2)], "b": [(0, 0.5, 0), (0.5, 0.5, 1), (1, 0.5, 2), (1.5, 0.5, 1), (2, 1, 0)], "c": [(0, 1, 2), (1, 1, 1), (2, 1, 0)], "d": [(0, 3, 0)], "e": [(0, 1, 0), (1, 1, 2), (2, 1, 4)]}
     plan = ["a", "b", "a", "d", "e", "b", "c", "d", "a", "b", "a", "d", "e", "c", "b", "d", ("a", 5), "b", "a", "d", "e", "b", "c", "d", ("a", 3), "c", "b", "d", "e", "c", "b", "d"]
-    theme = melodie(A, MAJ(7), motifs, plan, 74, 67, 86, tpm=3)
+    theme = melodie(A, MAJ(7), motifs, plan, 74, 67, 86, tpm=3, nom="lettre")
     p = Partition(168, 3, 32, graine=301)
     fini(p, "lettre", theme, A, 3)
     b = p.sec(1)
@@ -162,7 +162,7 @@ def slow() -> tuple[np.ndarray, float]:
         "d": [(0, 3, 0), (3, 1, -1)],
     }
     plan = ["a", "b", "a", "c", "a", "b", "c", "d", ("a", 3), "c", "b", "d"]
-    theme = melodie(A, MAJ(3), motifs, plan, 67, 63, 79)
+    theme = melodie(A, MAJ(3), motifs, plan, 67, 63, 79, nom="slow")
     p = Partition(64, 4, 12, graine=311)
     fini(p, "slow", theme, A, 4)
     b = p.sec(1)
@@ -205,7 +205,7 @@ def traque() -> tuple[np.ndarray, float]:
     A = [Fsm, G, Fsm, E, D, E, Fsm, Fsm, Bm, D, E, Fsm, D, E, Cs7, Cs7]
     motifs = {"a": [(0, 2, 0), (2, 1, 1), (3, 1, -1)], "b": [(0, 0.5, 2), (0.5, 0.5, 1), (1, 3, 0)], "c": [(0, 4, 0)]}
     plan = [None, None, "a", "b", "a", "c", None, None, "a", "b", "a", "c", "b", "c", ("a", 3), "c"]
-    theme = melodie(A, {6, 7, 9, 11, 1, 2, 4}, motifs, plan, 73, 66, 81)
+    theme = melodie(A, {6, 7, 9, 11, 1, 2, 4}, motifs, plan, 73, 66, 81, nom="traque")
     p = Partition(92, 4, 16, graine=321)
     fini(p, "traque", theme, A, 4)
     b = p.sec(1)
@@ -237,7 +237,7 @@ def trompes() -> tuple[np.ndarray, float]:
     A = [D, D, Ac, D, G, D, Ac, Ac, D, Bm, G, Ac, D, Ac, D, D, G, Ac, Fsm, Bm, G, D, A7, D]
     motifs = {"a": [(0, 3, 0), (3, 2, 2), (5, 1, 1)], "b": [(0, 1, 0), (1, 1, 1), (2, 1, 2), (3, 3, 4)], "c": [(0, 2, 2), (2, 1, 1), (3, 3, 0)], "d": [(0, 6, 0)]}
     plan = ["a", "b", "a", "d", "a", "b", "c", "d", "b", "b", "c", "d", "a", "b", "a", "d", "b", "c", "b", "c", "a", "c", "b", "d"]
-    theme = melodie(A, MAJ(2), motifs, plan, 69, 62, 79, tpm=6)
+    theme = melodie(A, MAJ(2), motifs, plan, 69, 62, 79, tpm=6, nom="trompes")
     p = Partition(300, 6, 24, graine=331)
     fini(p, "trompes", theme, A, 6)
     c = p.sec(1)
@@ -277,7 +277,7 @@ def abysses() -> tuple[np.ndarray, float]:
     A = [Ebm7, F_Eb, Ebm7, F_Eb, Cm9, Bbsus, Abm7, Bbsus, Ebm7, F_Eb, Abm7, Bb]
     motifs = {"a": [(0, 1.5, 0), (1.5, 0.5, 1), (2, 2, 2)], "b": [(0, 2, 2), (2, 2, 0)], "c": [(0, 4, 0)]}
     plan = [None, None, "a", "b", "a", "c", "b", "c", "a", "b", "a", "c"]
-    theme = melodie(A, LYD(3), motifs, plan, 79, 70, 86)
+    theme = melodie(A, LYD(3), motifs, plan, 79, 70, 86, nom="abysses")
     p = Partition(70, 4, 12, graine=341, queue=5.0)
     fini(p, "abysses", theme, A, 4)
     b = p.sec(1)
@@ -320,7 +320,7 @@ def canular() -> tuple[np.ndarray, float]:
         "d": [(0, 0.5, 4), (0.5, 0.5, 2), (1, 0.5, 0), (1.5, 2.5, -3)],
     }
     plan = ["a", "b", "a", "c", "a", "b", "c", "d", "a", "b", "a", "c", "b", "c", "a", "d"]
-    theme = melodie(A, MAJ(7), motifs, plan, 74, 67, 86)
+    theme = melodie(A, MAJ(7), motifs, plan, 74, 67, 86, nom="canular")
     p = Partition(108, 4, 16, graine=351)
     fini(p, "canular", theme, A, 4)
     b = p.sec(1)
@@ -369,7 +369,7 @@ def oeufs() -> tuple[np.ndarray, float]:
         "d": [(0, 2, 0), (2, 2, -3)],
     }
     plan = ["a", "b", "a", "d", "a", "b", "c", "d", ("a", 5), "b", "c", "d", "a", "c", "b", "d"]
-    theme = melodie(A, MAJ(5), motifs, plan, 72, 65, 84)
+    theme = melodie(A, MAJ(5), motifs, plan, 72, 65, 84, nom="oeufs")
     p = Partition(104, 4, 16, graine=361)
     fini(p, "oeufs", theme, A, 4)
     b = p.sec(1)
@@ -406,7 +406,7 @@ def carillon() -> tuple[np.ndarray, float]:
     A = [Bb, F_A, Gm, Eb, Bb, Eb, F, F, Gm, Dm, Eb, Bb, Eb, F, Bb, F]
     motifs = {"a": [(0, 2, 0), (2, 1, 1)], "b": [(0, 1, 2), (1, 1, 1), (2, 1, 0)], "c": [(0, 3, 0)], "d": [(0, 1, 0), (1, 1, 2), (2, 1, 4)]}
     plan = ["a", "b", "d", "c", "a", "b", "b", "c", "d", "b", "a", "c", "d", "b", "a", "c"]
-    theme = melodie(A, MAJ(10), motifs, plan, 70, 65, 82, tpm=3)
+    theme = melodie(A, MAJ(10), motifs, plan, 70, 65, 82, tpm=3, nom="carillon")
     p = Partition(84, 3, 16, graine=371, queue=5.0)
     fini(p, "carillon", theme, A, 3)
     b = p.sec(1)
@@ -443,7 +443,7 @@ def sous_bois() -> tuple[np.ndarray, float]:
     A = [E, Fs_E, E, Fs_E, Csm7, Am7, Bsus, Bsus, E, Fs_E, Am7, Bsus]
     motifs = {"a": [(0, 1, 0), (1, 1, 2), (2, 2, 4)], "b": [(0, 2, 3), (2, 2, 1)], "c": [(0, 4, 0)]}
     plan = [None, "a", "b", "c", "a", "b", "a", "c", ("a", 5), "b", "a", "c"]
-    theme = melodie(A, LYD(4), motifs, plan, 75, 68, 86)
+    theme = melodie(A, LYD(4), motifs, plan, 75, 68, 86, nom="sous-bois")
     p = Partition(66, 4, 12, graine=381, queue=5.0)
     fini(p, "sous-bois", theme, A, 4)
     b = p.sec(1)
@@ -483,7 +483,7 @@ def pique_nique() -> tuple[np.ndarray, float]:
         "d": [(0, 2, 0), (2, 1, -1), (3, 1, -3)],
     }
     plan = ["a", "b", "a", "c", "a", "b", "c", "d", "a", "b", "a", "c", "b", "c", "a", "d"]
-    theme = melodie(A, MAJ(7), motifs, plan, 74, 67, 86)
+    theme = melodie(A, MAJ(7), motifs, plan, 74, 67, 86, nom="pique-nique")
     p = Partition(120, 4, 16, graine=391)
     fini(p, "pique-nique", theme, A, 4)
     b = p.sec(1)
@@ -531,7 +531,7 @@ def minuit() -> tuple[np.ndarray, float]:
         "d": [(0, 4, 0)],
     }
     plan = [None] * 8 + ["a", "b", "c", "d", "a", "b", ("c", 3), "d"]
-    theme = melodie(A, MIN(5), motifs, plan, 80, 72, 89)
+    theme = melodie(A, MIN(5), motifs, plan, 80, 72, 89, nom="minuit")
     p = Partition(124, 4, 16, graine=401)
     fini(p, "minuit", theme, A, 4)
     b = p.sec(1)
@@ -579,7 +579,7 @@ def kiosque() -> tuple[np.ndarray, float]:
         "d": [(0, 4, 0)],
     }
     plan = [None] * 8 + ["a", "b", "c", "d", "a", "b", ("c", 5), "d"]
-    theme = melodie(A, {4, 7, 9, 11, 2}, motifs, plan, 71, 64, 81)
+    theme = melodie(A, {4, 7, 9, 11, 2}, motifs, plan, 71, 64, 81, nom="kiosque")
     p = Partition(140, 4, 16, graine=411)
     fini(p, "kiosque", theme, A, 4)
     b = p.sec(1)
@@ -623,7 +623,7 @@ def guinguette() -> tuple[np.ndarray, float]:
         "d": [(0, 3, 0), (3, 1, 1)],
     }
     plan = ["a", "b", "a", "c", "b", "c", "a", "d", "a", "b", "a", "c", "b", "c", "a", "d", ("a", 3), "b", "c", "d", "a", "b", "c", "d"]
-    theme = melodie(A, HARM(9), motifs, plan, 72, 64, 84)
+    theme = melodie(A, HARM(9), motifs, plan, 72, 64, 84, nom="guinguette")
     p = Partition(160, 4, 24, swing=0.62, graine=421)
     fini(p, "guinguette", theme, A, 4)
     b = p.sec(1)
@@ -663,7 +663,7 @@ def pompiers() -> tuple[np.ndarray, float]:
         "d": [(0, 2, 0), (2, 1, -3), (3, 1, 0)],
     }
     plan = ["a", "b", "c", "d", "a", "b", "c", "d", ("a", 5), "c", "b", "d", "a", "b", "c", "d"]
-    theme = melodie(A, MAJ(0), motifs, plan, 72, 67, 86)
+    theme = melodie(A, MAJ(0), motifs, plan, 72, 67, 86, nom="pompiers")
     p = Partition(120, 4, 16, graine=431)
     fini(p, "pompiers", theme, A, 4)
     b = p.sec(1)
@@ -699,7 +699,7 @@ def bouquet() -> tuple[np.ndarray, float]:
     A = [C, Am, F, G, C, Em, F, G, Am, F, C, G, F, G, C, G]
     motifs = {"a": [(0, 1.5, 0), (1.5, 0.5, 1), (2, 2, 2)], "b": [(0, 1, 4), (1, 1, 2), (2, 1, 1), (3, 1, 0)], "c": [(0, 2, 2), (2, 1, 1), (3, 1, -1)], "d": [(0, 4, 0)]}
     plan = ["a", "b", "c", "d", "a", "b", "c", "d", ("b", 5), "c", "a", "d", ("a", 5), "b", "c", "d"]
-    theme = melodie(A, MAJ(0), motifs, plan, 72, 67, 86)
+    theme = melodie(A, MAJ(0), motifs, plan, 72, 67, 86, nom="bouquet")
     p = Partition(100, 4, 16, graine=441)
     fini(p, "bouquet", theme, A, 4)
     b = p.sec(1)
@@ -748,7 +748,7 @@ def citrouilles() -> tuple[np.ndarray, float]:
     A = [Cm, Cm, Fm, Fm, Cm, Cm, G7, G7, Ab7, G7, Cm, Am7b5, Ab7, G7, Cm, G7]
     motifs = {"a": [(0, 1.5, 0), (1.5, 0.5, -1), (2, 2, 0)], "b": [(0, 1, 2), (1, 1, 1), (2, 1, 0), (3, 1, -1)], "c": [(0, 0.5, 0), (0.5, 0.5, 1), (1, 1, 2), (2, 2, 4)], "d": [(0, 4, 0)]}
     plan = ["a", "b", "a", "d", "a", "b", "c", "d", "a", "b", "c", "d", ("a", 3), "b", "c", "d"]
-    theme = melodie(A, HARM(0), motifs, plan, 67, 62, 81)
+    theme = melodie(A, HARM(0), motifs, plan, 67, 62, 81, nom="citrouilles")
     p = Partition(132, 4, 16, swing=0.64, graine=451)
     fini(p, "citrouilles", theme, A, 4)
     b = p.sec(1)
@@ -782,7 +782,7 @@ def cimetiere() -> tuple[np.ndarray, float]:
     A = [Bbm, Gb, Bbm, F, Bbm, Gb, Ebm, F, Bbm, F]
     motifs = {"a": [(0, 1, 0), (1, 1, 2), (2, 2, 1)], "b": [(0, 2, 2), (2, 2, 0)], "c": [(0, 4, 0)]}
     plan = [None, "a", "b", "c", "a", "b", None, "c", "a", "c"]
-    theme = melodie(A, HARM(10), motifs, plan, 77, 70, 86)
+    theme = melodie(A, HARM(10), motifs, plan, 77, 70, 86, nom="cimetiere")
     p = Partition(60, 4, 10, graine=461, queue=5.0)
     fini(p, "cimetiere", theme, A, 4)
     b = p.sec(1)
@@ -816,7 +816,7 @@ def chauves_souris() -> tuple[np.ndarray, float]:
         "d": [(0, 2, 0), (2, 2, -3)],
     }
     plan = ["a", "b", "a", "c", "a", "b", "c", "d", "b", "c", "a", "d", "a", "c", "b", "d", "a", "b", "a", "c", ("a", 5), "b", "c", "d"]
-    theme = melodie(A, HARM(4), motifs, plan, 76, 71, 91)
+    theme = melodie(A, HARM(4), motifs, plan, 76, 71, 91, nom="chauves-souris")
     p = Partition(150, 4, 24, graine=471)
     fini(p, "chauves-souris", theme, A, 4)
     b = p.sec(1)
@@ -854,7 +854,7 @@ def lettres() -> tuple[np.ndarray, float]:
     A = [Dm, Bb, F, C, Dm, Gm, Ac, Ac, F, C, Dm, Bb, Gm, Ac, Dm, Ac]
     motifs = {"a": [(0, 2, 0), (2, 1, 1)], "b": [(0, 1, 2), (1, 1, 1), (2, 1, 0)], "c": [(0, 3, 0)], "d": [(0, 1, 0), (1, 1, -1), (2, 1, -2)]}
     plan = ["a", "b", "a", "c", "a", "d", "b", "c", "a", "b", "d", "c", ("a", 3), "b", "d", "c"]
-    theme = melodie(A, MIN(2), motifs, plan, 57, 50, 67, tpm=3)
+    theme = melodie(A, MIN(2), motifs, plan, 57, 50, 67, tpm=3, nom="lettres")
     p = Partition(72, 3, 16, graine=481, queue=5.0)
     fini(p, "lettres", theme, A, 3)
     b = p.sec(1)
@@ -884,7 +884,7 @@ def aube() -> tuple[np.ndarray, float]:
     A = [G, D_Fs, Em, C, G_B, C, Am7, D, Em, C, Dsus, D]
     motifs = {"a": [(0, 2, 0), (2, 1, 1), (3, 1, 2)], "b": [(0, 3, 2), (3, 1, 1)], "c": [(0, 4, 0)], "d": [(0, 1, 4), (1, 1, 2), (2, 2, 0)]}
     plan = ["a", "b", "a", "c", ("a", 3), "b", "d", "c", ("a", 5), "d", "b", "c"]
-    theme = melodie(A, MAJ(7), motifs, plan, 71, 67, 84)
+    theme = melodie(A, MAJ(7), motifs, plan, 71, 67, 84, nom="aube")
     p = Partition(76, 4, 12, graine=491, queue=5.0)
     fini(p, "aube", theme, A, 4)
     b = p.sec(1)
@@ -931,7 +931,7 @@ def traineau() -> tuple[np.ndarray, float]:
         "d": [(0, 3, 0), (3, 1, -1)],
     }
     plan = ["a", "b", "a", "c", "a", "b", "c", "d", ("a", 5), "b", "c", "d", "a", "b", "a", "c", "a", "b", "c", "d", ("a", 3), "c", "b", "d"]
-    theme = melodie(A, MAJ(10), motifs, plan, 70, 65, 84)
+    theme = melodie(A, MAJ(10), motifs, plan, 70, 65, 84, nom="traineau")
     p = Partition(168, 4, 24, swing=0.64, graine=501)
     fini(p, "traineau", theme, A, 4)
     b = p.sec(1)
@@ -973,7 +973,7 @@ def village() -> tuple[np.ndarray, float]:
     A = [Eb, Ab, Eb, Bb, Cm, Ab, Bb, Bb, Eb, Ab, Eb, Bb7]
     motifs = {"a": [(0, 2, 0), (2, 1, 1), (3, 1, 2)], "b": [(0, 3, 2), (3, 1, 1)], "c": [(0, 4, 0)], "d": [(0, 1, 2), (1, 1, 1), (2, 2, 0)]}
     plan = ["a", "b", "a", "c", "d", "b", "a", "c", ("a", 5), "d", "b", "c"]
-    theme = melodie(A, MAJ(3), motifs, plan, 70, 63, 80)
+    theme = melodie(A, MAJ(3), motifs, plan, 70, 63, 80, nom="village")
     p = Partition(72, 4, 12, graine=511, queue=5.0)
     fini(p, "village", theme, A, 4)
     b = p.sec(1)
@@ -1019,7 +1019,7 @@ def campagne() -> tuple[np.ndarray, float]:
         "d": [(0, 3, 0), (3, 1, -1)],
     }
     plan = ["a", "b", "a", "d", "a", "b", "c", "d", ("a", 3), "b", "c", "d", "a", "c", "b", "d"]
-    theme = melodie(A, MAJ(5), motifs, plan, 72, 65, 84)
+    theme = melodie(A, MAJ(5), motifs, plan, 72, 65, 84, nom="campagne")
     p = Partition(120, 4, 16, graine=521)
     fini(p, "campagne", theme, A, 4)
     b = p.sec(1)
@@ -1062,7 +1062,7 @@ def depouillement() -> tuple[np.ndarray, float]:
     A = [Cm, Cm, Ab, Ab, Fm, Fm, G, G, Cm, Ab, Fm, G, Cm, Db, G, G]
     motifs = {"a": [(0, 1, 0), (1, 1, 1), (2, 2, 0)], "b": [(0, 2, 2), (2, 2, -1)], "c": [(0, 4, 0)]}
     plan = [None] * 8 + ["a", "b", "a", "c", ("a", 3), "b", ("b", -2), "c"]
-    theme = melodie(A, HARM(0), motifs, plan, 79, 72, 88)
+    theme = melodie(A, HARM(0), motifs, plan, 79, 72, 88, nom="depouillement")
     p = Partition(100, 4, 16, graine=531)
     fini(p, "depouillement", theme, A, 4)
     b = p.sec(1)
@@ -1098,7 +1098,7 @@ def couvre_feu() -> tuple[np.ndarray, float]:
     A = [Fsm, Fsm, D, D, Bm, Bm, Cs, Cs, Fsm, Fsm, D, D, Bm, D, Cs, Cs]
     motifs = {"a": [(0, 2, 0), (2, 2, 1)], "b": [(0, 3, -1), (3, 1, 0)], "c": [(0, 4, 0)]}
     plan = [None] * 8 + ["a", "b", "a", "c", "a", "b", ("a", 3), "c"]
-    theme = melodie(A, HARM(6), motifs, plan, 61, 54, 69)
+    theme = melodie(A, HARM(6), motifs, plan, 61, 54, 69, nom="couvre-feu")
     p = Partition(92, 4, 16, graine=541)
     fini(p, "couvre-feu", theme, A, 4)
     b = p.sec(1)
@@ -1137,7 +1137,7 @@ def loi_martiale() -> tuple[np.ndarray, float]:
     A = [Bbm, Bbm, Gb, F, Bbm, Db, Ebm, F, Gb, Db, F, F]
     motifs = {"a": [(0, 1.5, 0), (1.5, 0.5, 1), (2, 2, 0)], "b": [(0, 1, 2), (1, 1, 1), (2, 2, 0)], "c": [(0, 4, 0)], "d": [(0, 0.75, 0), (0.75, 0.25, 0), (1, 1, 2), (2, 2, 4)]}
     plan = ["a", "b", "a", "c", ("a", 3), "d", "b", "c", "a", "d", "b", "c"]
-    theme = melodie(A, HARM(10), motifs, plan, 65, 58, 74)
+    theme = melodie(A, HARM(10), motifs, plan, 65, 58, 74, nom="loi-martiale")
     p = Partition(84, 4, 12, graine=551)
     fini(p, "loi-martiale", theme, A, 4)
     b = p.sec(1)
