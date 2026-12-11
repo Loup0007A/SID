@@ -1,13 +1,18 @@
 # Musiques du S.I.D.
 
-Quatre boucles originales, écrites note par note et calculées ici (aucun échantillon) :
+Neuf boucles originales, écrites note par note et calculées ici (aucun échantillon) :
 
-| Morceau | Où | Tonalité, tempo |
+| Morceau | Clé | Style |
 | --- | --- | --- |
-| Filature | le Dossier Central | ré mineur, jazz feutré, 88 bpm, swing |
-| Veillée | Noël, calendrier de l'avent | fa majeur, valse, 138 bpm |
-| Salle de jeux | roue, défis, simulations | do majeur, 8 bits adouci, 124 bpm |
-| Déclassifié | récap de l'année | do mineur, cinéma, 100 bpm |
+| Filature | `filature` | jazz feutré, ré mineur, 88 bpm, swing |
+| Planque | `planque` | lo-fi, mi bémol majeur, 78 bpm |
+| Bossa du quai | `bossa` | bossa nova, mi mineur, 136 bpm |
+| Brume | `brume` | nappes et piano feutré, ré majeur, 64 bpm |
+| Veillée | `veillee` | valse de Noël, fa majeur, 138 bpm |
+| Boîte à neige | `neige` | berceuse de Noël en 6/8, sol majeur |
+| Salle de jeux | `salle-de-jeux` | 8 bits adouci, do majeur, 124 bpm |
+| Poursuite | `poursuite` | action d'espionnage, mi mineur, 148 bpm |
+| Déclassifié | `declassifie` | cinéma, do mineur, 100 bpm |
 
 Domaine public (CC0), voir `public/musique/LICENCE.txt`.
 

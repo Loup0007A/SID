@@ -1,26 +1,36 @@
 "use client";
 
-import { MORCEAUX, type CleMorceau } from "./pistes";
+import { CLES_LIEUX, LIEUX, MORCEAUX, estMorceau, type CleMorceau, type Lieu } from "./pistes";
 
 /**
  * Lecteur de musique du site (Web Audio), un seul pour toutes les pages :
  * - boucles sans couture : le fichier est relancé toutes les `boucle`
  *   secondes, sa queue recouvre le début de la reprise ;
- * - fondu enchaîné quand la page change de morceau, et chaque morceau
- *   reprend là où on l'avait laissé ;
+ * - trois façons de choisir : selon l'endroit (un morceau par endroit),
+ *   toujours le même, ou une sélection jouée à la suite ou au hasard ;
+ * - fondu enchaîné entre deux morceaux, chacun reprend là où on l'avait
+ *   laissé (sauf dans une sélection, où il repart du début) ;
+ * - extraits à écouter depuis les réglages, même musique coupée ;
  * - rien ne se télécharge tant que la musique n'est pas activée ;
  * - coupée quand l'onglet est caché, baissée pendant les mini-jeux.
  * Réglages gardés sur l'appareil (clé sid-musique-v1).
  */
 
+export type Mode = "page" | "un" | "liste";
+
 export type PrefsMusique = {
   active: boolean;
   /** 0..1 */
   volume: number;
-  /** Morceaux des fêtes (Veillée pendant Noël). */
+  /** Pendant Noël, l'endroit « fêtes » remplace le Dossier Central. */
   fetes: boolean;
-  /** « auto » : selon la page ; sinon toujours ce morceau. */
-  morceau: "auto" | CleMorceau;
+  mode: Mode;
+  lieux: Record<Lieu, CleMorceau>;
+  unique: CleMorceau;
+  liste: CleMorceau[];
+  hasard: boolean;
+  /** Tours de boucle avant de passer au morceau suivant de la sélection. */
+  tours: number;
   /** Le membre a déjà répondu (activé ou refusé) : plus d'invitation. */
   choisi: boolean;
 };
@@ -29,6 +39,10 @@ export type EtatMusique = {
   prefs: PrefsMusique;
   /** Morceau en cours (ou qui se charge). */
   piste: CleMorceau | null;
+  /** Endroit de la page affichée. */
+  lieu: Lieu | null;
+  /** Extrait écouté depuis les réglages. */
+  essai: CleMorceau | null;
   /** Le son sort vraiment. */
   joue: boolean;
   /** Activée, mais le navigateur attend un premier geste pour jouer. */
@@ -38,17 +52,39 @@ export type EtatMusique = {
 };
 
 const CLE = "sid-musique-v1";
-export const PREFS_DEFAUT: PrefsMusique = { active: false, volume: 0.5, fetes: true, morceau: "auto", choisi: false };
+const LIEUX_DEFAUT = Object.fromEntries(CLES_LIEUX.map((l) => [l, LIEUX[l].defaut])) as Record<Lieu, CleMorceau>;
+export const PREFS_DEFAUT: PrefsMusique = {
+  active: false,
+  volume: 0.5,
+  fetes: true,
+  mode: "page",
+  lieux: LIEUX_DEFAUT,
+  unique: "filature",
+  liste: ["filature", "planque", "bossa", "brume"],
+  hasard: false,
+  tours: 3,
+  choisi: false,
+};
 const FONDU = 1.4;
 const AVANCE = 4;
 
 function lirePrefs(): PrefsMusique {
   try {
-    const brut = JSON.parse(localStorage.getItem(CLE) ?? "null") as Partial<PrefsMusique> | null;
+    const brut = JSON.parse(localStorage.getItem(CLE) ?? "null") as (Partial<PrefsMusique> & { morceau?: string }) | null;
     if (!brut || typeof brut !== "object") return { ...PREFS_DEFAUT };
-    const p = { ...PREFS_DEFAUT, ...brut };
+    const p: PrefsMusique = { ...PREFS_DEFAUT, ...brut, lieux: { ...LIEUX_DEFAUT } };
+    for (const l of CLES_LIEUX) if (estMorceau(brut.lieux?.[l])) p.lieux[l] = brut.lieux[l];
+    // Lot 113 : « morceau » imposé devient le mode « toujours le même ».
+    if (estMorceau(brut.morceau) && !brut.mode) {
+      p.mode = "un";
+      p.unique = brut.morceau;
+    }
+    if (!["page", "un", "liste"].includes(p.mode)) p.mode = "page";
+    if (!estMorceau(p.unique)) p.unique = PREFS_DEFAUT.unique;
+    p.liste = Array.isArray(brut.liste) ? brut.liste.filter(estMorceau) : [...PREFS_DEFAUT.liste];
     p.volume = Math.min(1, Math.max(0, Number(p.volume) || 0));
-    if (p.morceau !== "auto" && !(p.morceau in MORCEAUX)) p.morceau = "auto";
+    p.tours = Math.min(10, Math.max(1, Math.round(Number(p.tours) || 3)));
+    delete (p as { morceau?: string }).morceau;
     return p;
   } catch {
     return { ...PREFS_DEFAUT };
@@ -71,13 +107,33 @@ type Lecture = {
   /** Instant (horloge audio) où la boucle n° 0 a commencé. */
   origine: number;
   prochain: number;
+  tours: number;
+  /** Sélection : le passage au morceau suivant est prévu. */
+  fini: boolean;
 };
 
 let ctx: AudioContext | null = null;
 let maitre: GainNode | null = null;
 let sourdineNoeud: GainNode | null = null;
 let lecture: Lecture | null = null;
-let voulue: CleMorceau | null = null;
+let lieuCourant: Lieu | null = null;
+let essai: CleMorceau | null = null;
+/** Place dans la sélection, gardée le temps de la visite (rechargements compris). */
+let rang = (() => {
+  try {
+    return Number(sessionStorage.getItem("sid-musique-rang")) || 0;
+  } catch {
+    return 0;
+  }
+})();
+function retenirRang(r: number) {
+  rang = r;
+  try {
+    sessionStorage.setItem("sid-musique-rang", String(r));
+  } catch {
+    /* stockage indisponible */
+  }
+}
 let minuteur: ReturnType<typeof setInterval> | null = null;
 let ecouteGestes = false;
 let demarrage = 0;
@@ -86,7 +142,7 @@ const tampons = new Map<CleMorceau, Promise<AudioBuffer>>();
 const sourdines = new Map<string, number>();
 const abonnes = new Set<() => void>();
 
-let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, joue: false, attente: false, chargement: false, erreur: false };
+let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, essai: null, joue: false, attente: false, chargement: false, erreur: false };
 let prefsLues = false;
 
 function publier(patch: Partial<EtatMusique>) {
@@ -114,11 +170,30 @@ export function etatMusique(): EtatMusique {
   return etat;
 }
 
-const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, joue: false, attente: false, chargement: false, erreur: false };
+const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, essai: null, joue: false, attente: false, chargement: false, erreur: false };
 export const etatServeur = () => ETAT_SERVEUR;
 
 /** Volume perçu : courbe quadratique, plafonnée pour rester une musique de fond. */
 const gainVolume = (v: number) => 0.9 * v * v;
+
+const sonore = () => prefs().active || !!essai;
+
+function selection(p: PrefsMusique): CleMorceau[] {
+  return p.liste.length ? p.liste : [p.lieux.central];
+}
+
+/** Le morceau à jouer maintenant. */
+function cible(): CleMorceau | null {
+  if (essai) return essai;
+  if (!lieuCourant) return null;
+  const p = prefs();
+  if (p.mode === "un") return p.unique;
+  if (p.mode === "liste") {
+    const l = selection(p);
+    return l[rang % l.length];
+  }
+  return p.lieux[lieuCourant];
+}
 
 function contexte(): AudioContext | null {
   if (ctx) return ctx;
@@ -141,25 +216,25 @@ function contexte(): AudioContext | null {
 }
 
 function suivreEtat() {
-  const actif = prefs().active;
+  const voulu = sonore();
   const enMarche = ctx?.state === "running";
-  publier({ joue: actif && enMarche && !!lecture, attente: actif && !enMarche && !document.hidden });
-  if (actif && !enMarche && !document.hidden) attendreGeste();
+  publier({ joue: voulu && enMarche && !!lecture, attente: voulu && !enMarche && !document.hidden });
+  if (voulu && !enMarche && !document.hidden) attendreGeste();
 }
 
 /** Le navigateur ne joue qu'après un geste : le premier toucher ou clavier relance. */
 function attendreGeste() {
   if (ecouteGestes) return;
   ecouteGestes = true;
+  const TYPES = ["pointerdown", "pointerup", "keydown", "touchend", "click"] as const;
   const relance = () => {
-    if (!ctx || !prefs().active || document.hidden) return;
+    if (!ctx || !sonore() || document.hidden) return;
     void ctx.resume().then(() => {
       if (ctx?.state !== "running") return;
       ecouteGestes = false;
       for (const t of TYPES) window.removeEventListener(t, relance, true);
     });
   };
-  const TYPES = ["pointerdown", "pointerup", "keydown", "touchend", "click"] as const;
   for (const t of TYPES) window.addEventListener(t, relance, true);
 }
 
@@ -173,7 +248,7 @@ function visibilite() {
     setTimeout(() => {
       if (document.hidden && c.state === "running") void c.suspend();
     }, 500);
-  } else if (prefs().active) {
+  } else if (sonore()) {
     void ctx.resume().then(() => {
       if (!ctx || !maitre) return;
       maitre.gain.cancelScheduledValues(ctx.currentTime);
@@ -204,7 +279,19 @@ function planifier() {
   if (!ctx || !lecture) return;
   const l = lecture;
   const boucle = MORCEAUX[l.cle].boucle;
+  const p = prefs();
   while (l.prochain < ctx.currentTime + AVANCE) {
+    // Sélection : après le nombre de tours voulu, on enchaîne sur le suivant.
+    if (!essai && p.mode === "liste" && selection(p).length > 1 && l.tours >= p.tours) {
+      if (!l.fini) {
+        l.fini = true;
+        const reste = Math.max(0, l.prochain - ctx.currentTime - 0.6);
+        setTimeout(() => {
+          if (lecture === l) suivant();
+        }, reste * 1000);
+      }
+      return;
+    }
     const s = ctx.createBufferSource();
     s.buffer = l.tampon;
     s.connect(l.gain);
@@ -215,6 +302,7 @@ function planifier() {
     s.start(Math.max(l.prochain, ctx.currentTime));
     l.sources.add(s);
     l.prochain += boucle;
+    l.tours++;
   }
 }
 
@@ -242,10 +330,10 @@ function arreter(l: Lecture, fondu = FONDU) {
   );
 }
 
-async function demarrer(cle: CleMorceau) {
+async function demarrer(cle: CleMorceau, depuisDebut = false) {
   const c = contexte();
   if (!c || !sourdineNoeud) return publier({ erreur: true });
-  if (lecture?.cle === cle) {
+  if (lecture?.cle === cle && !depuisDebut) {
     // Retour au morceau en cours avant la fin d'un chargement : on l'oublie.
     demarrage++;
     return publier({ piste: cle, chargement: false });
@@ -259,8 +347,8 @@ async function demarrer(cle: CleMorceau) {
     if (n === demarrage) publier({ chargement: false, erreur: true });
     return;
   }
-  // Entre-temps : autre page, musique coupée ?
-  if (n !== demarrage || voulue !== cle || !prefs().active) return;
+  // Entre-temps : autre page, autre choix, musique coupée ?
+  if (n !== demarrage || cible() !== cle || !sonore()) return;
   if (lecture) arreter(lecture);
   const gain = c.createGain();
   gain.connect(sourdineNoeud);
@@ -268,12 +356,12 @@ async function demarrer(cle: CleMorceau) {
   gain.gain.setValueAtTime(0, t);
   gain.gain.linearRampToValueAtTime(1, t + FONDU);
   const boucle = MORCEAUX[cle].boucle;
-  const depart = Math.min(positions.get(cle) ?? 0, boucle - 0.5);
+  const depart = depuisDebut ? 0 : Math.min(positions.get(cle) ?? 0, boucle - 0.5);
   const s = c.createBufferSource();
   s.buffer = tampon;
   s.connect(gain);
   s.start(t, depart);
-  const l: Lecture = { cle, gain, tampon, sources: new Set([s]), origine: t - depart, prochain: t - depart + boucle };
+  const l: Lecture = { cle, gain, tampon, sources: new Set([s]), origine: t - depart, prochain: t - depart + boucle, tours: 1, fini: false };
   s.onended = () => {
     l.sources.delete(s);
     s.disconnect();
@@ -295,22 +383,29 @@ function toutArreter() {
   if (c)
     setTimeout(
       () => {
-        if (!prefs().active && c.state === "running") void c.suspend();
+        if (!sonore() && c.state === "running") void c.suspend();
       },
       (FONDU + 0.3) * 1000,
     );
   publier({ joue: false, attente: false, chargement: false });
 }
 
-/** La page indique son morceau (null : pas de musique ici). */
-export function choisirMorceau(cle: CleMorceau | null) {
-  const p = prefs();
-  voulue = cle && p.morceau !== "auto" ? p.morceau : cle;
-  if (!p.active) return publier({ piste: voulue });
-  if (!voulue) return toutArreter();
+/** Rejoue le bon morceau après un changement (page, réglage, extrait). */
+function appliquer(depuisDebut = false) {
+  const cle = cible();
+  publier({ piste: cle, lieu: lieuCourant, essai });
+  if (!sonore()) return;
+  if (!cle) return toutArreter();
   const c = contexte();
   if (c && c.state !== "running" && !document.hidden) void c.resume().catch(() => {});
-  void demarrer(voulue);
+  void demarrer(cle, depuisDebut);
+}
+
+/** La page indique son endroit (null : pas de musique ici). */
+export function choisirLieu(lieu: Lieu | null) {
+  if (lieu === lieuCourant) return;
+  lieuCourant = lieu;
+  appliquer();
 }
 
 /** À appeler dans un geste (clic) : c'est lui qui autorise le son. */
@@ -323,23 +418,59 @@ export function activerMusique(on: boolean) {
     if (!c) return publier({ erreur: true });
     if (maitre) maitre.gain.setValueAtTime(gainVolume(p.volume), c.currentTime);
     void c.resume().catch(() => {});
-    if (voulue) void demarrer(voulue);
+    appliquer();
     suivreEtat();
-  } else {
+  } else if (!essai) {
     toutArreter();
   }
 }
 
 export function reglerMusique(patch: Partial<Omit<PrefsMusique, "active">>) {
-  const p = { ...prefs(), ...patch, choisi: true };
+  const avant = prefs();
+  const p = { ...avant, ...patch, choisi: true };
+  if (patch.lieux) p.lieux = { ...avant.lieux, ...patch.lieux };
   ecrirePrefs(p);
   publier({ prefs: p });
   if (patch.volume !== undefined && ctx && maitre && !document.hidden) maitre.gain.setTargetAtTime(gainVolume(p.volume), ctx.currentTime, 0.05);
+  if (patch.mode || patch.lieux || patch.unique || patch.liste) {
+    if (patch.liste || patch.mode) retenirRang(Math.max(0, selection(p).indexOf(lecture?.cle ?? "filature")));
+    appliquer();
+  }
 }
 
 /** Écarte l'invitation sans activer la musique. */
 export function refuserMusique() {
   reglerMusique({});
+}
+
+/** Sélection : passe au morceau suivant (au hasard si demandé). */
+export function suivant() {
+  const p = prefs();
+  const l = selection(p);
+  if (p.mode !== "liste" || l.length < 2) return;
+  if (p.hasard) {
+    let r = rang;
+    while (r % l.length === rang % l.length) r = Math.floor(Math.random() * l.length);
+    retenirRang(r);
+  } else retenirRang((rang + 1) % l.length);
+  appliquer(true);
+}
+
+/** Écoute un extrait depuis le début (null : arrête l'extrait). À appeler dans un geste. */
+export function ecouter(cle: CleMorceau | null) {
+  if (cle === essai) return;
+  essai = cle;
+  if (cle) {
+    const c = contexte();
+    if (!c) return publier({ erreur: true });
+    if (maitre) maitre.gain.setValueAtTime(gainVolume(prefs().volume), c.currentTime);
+    void c.resume().catch(() => {});
+    appliquer(true);
+    suivreEtat();
+  } else {
+    appliquer();
+    if (!prefs().active) toutArreter();
+  }
 }
 
 function niveauSourdine() {

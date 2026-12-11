@@ -489,3 +489,102 @@ class Table:
             son = np.stack([son[0] * np.cos(a), son[1] * np.sin(a)]) * np.sqrt(2)
         m = min(son.shape[1], self.n - i)
         p[:, i : i + m] += son[:, :m] * gain
+
+
+# ---------------------------------------------------------------------------
+# Instruments ajoutés au Lot 114.
+# ---------------------------------------------------------------------------
+
+
+def flute(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Flûte douce : sinus, un peu de deuxième harmonique, souffle et vibrato tardif."""
+    rel = 0.18
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = vibrato(f, n, vitesse=5.0, cents=14, retard=0.3)
+    ph = np.cumsum(fr / SR)
+    y = np.sin(TAU * ph) + 0.12 * np.sin(TAU * 2 * ph + 0.5) + 0.04 * np.sin(TAU * 3 * ph)
+    souffle = passe_bande(_bruit(n, int(f)), f * 0.8, min(f * 6, 15000)) * 0.06
+    y = (y + souffle) * (1 + 0.04 * np.sin(TAU * 0.7 * t))
+    return fondu(y * (0.3 + 0.7 * vel), 0.07, duree, rel)
+
+
+def orgue(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Orgue à tirettes, avec un peu de cabine tournante."""
+    rel = 0.06
+    n = ech(duree + rel)
+    t = temps(n)
+    y = np.zeros(n)
+    for k, a in [(1, 1.0), (2, 0.8), (3, 0.55), (4, 0.35), (6, 0.2), (8, 0.14)]:
+        y += a * np.sin(TAU * f * k * t + 0.4 * np.sin(TAU * 6.2 * t) * (k > 2))
+    clic = passe_haut(_bruit(n, int(f) + 9), 2000) * np.exp(-t * 300) * 0.15
+    y = (y / 3.0 + clic) * (1 - 0.12 * np.sin(TAU * 6.2 * t))
+    return fondu(y * vel, 0.004, duree, rel)
+
+
+def piano_feutre(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Piano à sourdine de feutre : doux, deux cordes qui battent un peu."""
+    rel = 0.35
+    d = min(duree, 5.0)
+    n = ech(d + rel)
+    t = temps(n)
+    K = int(max(2, min(24, 6000 / f)))
+    y = np.zeros(n)
+    for k in range(1, K + 1):
+        a = 1 / k**1.7
+        dec = 0.7 + 0.5 * k + f / 900
+        for desac in (-0.6, 0.6):
+            y += a * np.sin(TAU * f * k * (1 + 0.0004 * k * k) * (1 + desac / 1200) * t + k) * np.exp(-dec * t)
+    marteau = passe_bas(_bruit(n, int(f) + 5), 1200) * np.exp(-t * 90) * 0.08
+    y = passe_bas(y / 2.2 + marteau, 3200, 1)
+    return fondu(y * (0.3 + 0.7 * vel), 0.003, d, rel)
+
+
+def boite_a_musique(f: float, duree: float = 1.0, vel: float = 0.7) -> np.ndarray:
+    """Lame de boîte à musique : claire, inharmonique, vite éteinte."""
+    n = ech(2.2)
+    t = temps(n)
+    y = np.sin(TAU * f * t) * np.exp(-2.2 * t)
+    y += 0.16 * np.sin(TAU * 2.0 * f * t) * np.exp(-6 * t)
+    y += 0.10 * np.sin(TAU * 5.93 * f * t + 1) * np.exp(-14 * t)
+    y += 0.05 * np.sin(TAU * 9.1 * f * t) * np.exp(-25 * t)
+    pic = passe_haut(_bruit(n, int(f) + 2), 4000) * np.exp(-t * 700) * 0.06
+    return fondu((y + pic) * (0.3 + 0.7 * vel), 0.0004, 1.8, 0.4)
+
+
+def basse_douce(f: float, duree: float, vel: float = 0.75) -> np.ndarray:
+    rel = 0.08
+    n = ech(duree + rel)
+    t = temps(n)
+    y = np.sin(TAU * f * t) + 0.25 * np.sin(TAU * 2 * f * t) + 0.06 * np.sin(TAU * 3 * f * t)
+    y = np.tanh(1.4 * y) * (0.75 + 0.25 * np.exp(-t * 6))
+    return fondu(y * vel, 0.006, duree, rel)
+
+
+def basse_mediator(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
+    y = pincee(f, duree, vel, brillance=0.95, amorti=2.2, position=0.12, tenue_max=1.5)
+    return passe_bas(y, 2800)
+
+
+def shaker(vel: float = 0.3, graine: int = 12) -> np.ndarray:
+    n = ech(0.12)
+    t = temps(n)
+    e = np.minimum(1, t / 0.018) * np.exp(-t * 32)
+    return passe_bande(_bruit(n, graine), 4000, 11000) * e * vel
+
+
+def cymbale(vel: float = 0.5, graine: int = 13) -> np.ndarray:
+    n = ech(2.0)
+    t = temps(n)
+    y = passe_haut(_bruit(n, graine), 4500) * np.exp(-t * 2.4)
+    y += sum(np.sin(TAU * f * t + i) * 0.08 for i, f in enumerate([3210, 4520, 5870, 7330])) * np.exp(-t * 3)
+    return y * np.minimum(1, t / 0.002) * vel * 0.7
+
+
+def pleurage(st: np.ndarray, ms: float = 2.5, vitesse: float = 0.55) -> np.ndarray:
+    """Pleurage de bande / vinyle : la hauteur ondule très légèrement."""
+    n = st.shape[1]
+    t = temps(n)
+    dec = (ms / 1000) * SR * (np.sin(TAU * vitesse * t) + 0.3 * np.sin(TAU * 3.1 * vitesse * t))
+    idx = np.arange(n) - dec - ms / 1000 * SR * 1.3
+    return np.stack([np.interp(idx, np.arange(n), st[c], left=0, right=0) for c in range(2)])

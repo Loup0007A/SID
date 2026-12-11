@@ -53,6 +53,15 @@ from synthe import (
     triangle_8bits,
     vibraphone,
     ech,
+    basse_douce,
+    basse_mediator,
+    boite_a_musique,
+    cymbale,
+    flute,
+    orgue,
+    piano_feutre,
+    pleurage,
+    shaker,
 )
 
 QUEUE = 3.5
@@ -66,10 +75,10 @@ class Accord:
 
 
 class Partition:
-    def __init__(self, bpm: float, tpm: int, mesures: int, swing: float = 0.5, graine: int = 1):
+    def __init__(self, bpm: float, tpm: int, mesures: int, swing: float = 0.5, graine: int = 1, queue: float = QUEUE):
         self.bpm, self.tpm, self.mesures, self.swing = bpm, tpm, mesures, swing
         self.boucle = mesures * tpm * 60 / bpm
-        self.table = Table(self.boucle + QUEUE)
+        self.table = Table(self.boucle + queue)
         self.rng = np.random.default_rng(graine)
 
     def sec(self, temps_: float) -> float:
@@ -92,10 +101,11 @@ class Partition:
 def verifie(nom: str, melodie: list[tuple], accords: list[Accord], tpm: int) -> int:
     """Signale les notes longues ou sur un temps fort qui sortent de l'accord."""
     fautes = 0
-    forts = {0.0, 2.0} if tpm == 4 else {0.0}
+    forts = {0.0, 2.0} if tpm == 4 else {0.0, 3.0} if tpm == 6 else {0.0}
+    longue = 1.99 if tpm == 6 else 0.99
     for m, pos, d, note, *_ in melodie:
         a = accords[m - 1]
-        if (pos in forts or d >= 0.99) and note % 12 not in a.permises:
+        if (pos in forts or d >= longue) and note % 12 not in a.permises:
             print(f"  [{nom}] mesure {m}, temps {pos} : {note} hors accord")
             fautes += 1
     return fautes
@@ -517,9 +527,365 @@ def recap() -> tuple[np.ndarray, float]:
     return maitrise(saturation(mix, 1.1), rms_cible_db=-19.0), p.boucle
 
 
+# ===========================================================================
+# 5. Planque — lo-fi au calme (mi bémol majeur, 78 bpm)
+# ===========================================================================
+
+ABMAJ9 = Accord(32, [60, 63, 67, 70], pc(8, 0, 3, 7, 10, 5))
+GM11 = Accord(31, [58, 60, 62, 65], pc(7, 10, 2, 5, 0))
+FM9 = Accord(29, [56, 60, 63, 67], pc(5, 8, 0, 3, 7, 10))
+BB9SUS = Accord(34, [56, 60, 63, 65], pc(10, 3, 5, 8, 0, 7))
+
+PLANQUE_ACCORDS = [ABMAJ9, GM11, FM9, BB9SUS] * 4
+
+PLANQUE_THEME = [
+    (9, 0, 1.5, 75), (9, 1.5, 0.5, 77), (9, 2, 2, 79),
+    (10, 0, 1, 77), (10, 1, 1, 74), (10, 2, 2, 70),
+    (11, 0, 1.5, 72), (11, 1.5, 0.5, 75), (11, 2, 1.5, 79), (11, 3.5, 0.5, 77),
+    (12, 0, 3, 75), (12, 3, 1, 72),
+    (13, 0, 1, 79), (13, 1, 1, 82), (13, 2, 2, 84),
+    (14, 0, 1.5, 82), (14, 1.5, 0.5, 79), (14, 2, 2, 77),
+    (15, 0, 1, 75), (15, 1, 1, 77), (15, 2, 1, 79), (15, 3, 1, 80),
+    (16, 0, 2, 79), (16, 2, 2, 77),
+]
+
+
+def planque() -> tuple[np.ndarray, float]:
+    p = Partition(78, 4, 16, swing=0.58, graine=55)
+    A = PLANQUE_ACCORDS
+    verifie("planque", PLANQUE_THEME, A, 4)
+    b = p.sec(1)
+    for m in range(1, 17):
+        acc = A[m - 1]
+        # Piano électrique : un accord posé, un rappel en contretemps.
+        for pos, d, v in [(0.0, 2.3, 0.55), (2.5, 1.3, 0.42)] if m % 2 else [(0.0, 1.4, 0.5), (1.5, 2.2, 0.5)]:
+            vel = p.vel(v, 0.04)
+            for i, note in enumerate(acc.voix):
+                p.joue("piano", piano_electrique(mtof(note), d * b, vel), m, pos + 0.012 * i, pan=-0.2 + 0.1 * i, humain=0.008)
+        # Basse ronde.
+        r = acc.basse + 12 if acc.basse < 31 else acc.basse
+        for pos, d, note in [(0.0, 1.4, r), (2.5, 0.4, r), (3.0, 0.9, r + 7 if m % 2 else r + 12)]:
+            p.joue("basse", basse_douce(mtof(note), d * b, p.vel(0.75, 0.04)), m, pos)
+        # Batterie poussiéreuse.
+        p.joue("gc", grosse_caisse(p.vel(0.85), graine=m), m, 0.0)
+        p.joue("gc", grosse_caisse(p.vel(0.6), graine=m + 1), m, 2.5)
+        if m % 2 == 0:
+            p.joue("gc", grosse_caisse(p.vel(0.45), graine=m + 2), m, 1.75, humain=0.01)
+        for pos in (1.0, 3.0):
+            p.joue("cc", caisse_claire(p.vel(0.6), graine=m * 3 + int(pos)), m, pos + 0.02, humain=0.008)
+            p.joue("cc", rimshot(p.vel(0.25), graine=m), m, pos + 0.02, humain=0.008)
+        for i in range(8):
+            p.joue("hh", charleston(p.vel(0.32 if i % 2 == 0 else 0.2), graine=m * 19 + i), m, i * 0.5, pan=0.3, humain=0.01)
+    for m, pos, d, note in PLANQUE_THEME:
+        p.joue("flute", flute(mtof(note), d * b * 0.95, p.vel(0.6)), m, pos, pan=0.15, humain=0.01)
+
+    p.table.pistes["piano"] = trem_stereo(chorus(p.table.pistes["piano"], melange=0.4), vitesse=2.8, profondeur=0.3)
+    mix = mixe(
+        p,
+        {
+            "piano": (0.42, 0.2, 0.0),
+            "basse": (0.42, 0.0, 0.0),
+            "gc": (0.8, 0.02, 0.0),
+            "cc": (0.82, 0.15, 0.0),
+            "hh": (0.45, 0.05, 0.0),
+            "flute": (0.38, 0.35, 0.15),
+        },
+        {"duree": 1.8, "sombre": 0.6, "echo": p.sec(0.75), "retour": 0.3},
+    )
+    mix = pleurage(passe_bas(mix, 7000, 2), ms=1.8)
+    mix += craquements(mix.shape[1], densite=9, graine=8) * 0.03
+    return maitrise(saturation(mix, 1.4), rms_cible_db=-19.5), p.boucle
+
+
+# ===========================================================================
+# 6. Poursuite — action d'espionnage (mi mineur, 148 bpm)
+# ===========================================================================
+
+EMIN = Accord(28, [55, 59, 64], pc(4, 7, 11, 2, 6, 9))
+CMAJ = Accord(36, [55, 60, 64], pc(0, 4, 7, 2, 9, 11))
+B7 = Accord(35, [57, 59, 63, 66], pc(11, 3, 6, 9, 0, 1))
+AMI = Accord(33, [57, 60, 64], pc(9, 0, 4, 7, 2, 11))
+DMAJ = Accord(38, [57, 62, 66], pc(2, 6, 9, 0, 4))
+BMI = Accord(35, [59, 62, 66], pc(11, 2, 6, 9, 4))
+
+POURSUITE_ACCORDS = [EMIN, EMIN, CMAJ, B7, EMIN, EMIN, AMI, B7, CMAJ, DMAJ, BMI, EMIN, CMAJ, AMI, B7, B7]
+
+POURSUITE_THEME = [
+    (9, 0, 1.5, 67), (9, 1.5, 0.5, 69), (9, 2, 2, 72),
+    (10, 0, 1.5, 74), (10, 1.5, 0.5, 72), (10, 2, 2, 69),
+    (11, 0, 1.5, 71), (11, 1.5, 0.5, 74), (11, 2, 2, 78),
+    (12, 0, 3, 76), (12, 3, 1, 74),
+    (13, 0, 1.5, 72), (13, 1.5, 0.5, 71), (13, 2, 2, 67),
+    (14, 0, 1.5, 69), (14, 1.5, 0.5, 72), (14, 2, 2, 76),
+    (15, 0, 2, 75), (15, 2, 2, 78),
+    (16, 0, 2, 71), (16, 2, 1, 69), (16, 3, 1, 66),
+]
+
+# Riff de guitare sur deux mesures de mi mineur (note, temps, durée).
+RIFF = [(40, 0, 0.5), (40, 0.5, 0.5), (43, 1, 0.5), (40, 1.5, 0.5), (45, 2, 0.5), (40, 2.5, 0.5), (46, 3, 0.5), (45, 3.5, 0.5)]
+
+
+def poursuite() -> tuple[np.ndarray, float]:
+    p = Partition(148, 4, 16, graine=66)
+    A = POURSUITE_ACCORDS
+    verifie("poursuite", POURSUITE_THEME, A, 4)
+    b = p.sec(1)
+    for m in range(1, 17):
+        acc = A[m - 1]
+        decal = (acc.basse - 28) % 12
+        # Guitare : le riff, transposé sur la fondamentale.
+        for note, pos, d in RIFF:
+            n = note + decal if decal <= 5 else note + decal - 12
+            p.joue("guitare", pincee(mtof(n + 12), d * b * 0.9, p.vel(0.75), brillance=1.2, amorti=4.0, position=0.1), m, pos, pan=-0.35, humain=0.003)
+        # Basse au médiator en croches.
+        r = acc.basse if acc.basse >= 28 else acc.basse + 12
+        for i in range(8):
+            p.joue("basse", basse_mediator(mtof(r + (12 if i in (3, 7) else 0)), 0.45 * b, p.vel(0.8 if i % 2 == 0 else 0.65)), m, i * 0.5, humain=0.002)
+        # Orgue sur les temps faibles.
+        for pos in (1.0, 3.0):
+            for note in acc.voix:
+                p.joue("orgue", orgue(mtof(note + 12), 0.35 * b, 0.55), m, pos, pan=0.35, humain=0.002)
+        # Batterie.
+        for pos in (0.0, 1.5, 2.0):
+            p.joue("gc", grosse_caisse(p.vel(0.85), douce=False, graine=m), m, pos)
+        for pos in (1.0, 3.0):
+            p.joue("cc", caisse_claire(p.vel(0.8), graine=m * 5 + int(pos)), m, pos)
+        for i in range(8):
+            p.joue("hh", charleston(p.vel(0.4 if i % 2 == 0 else 0.25), graine=m * 7 + i), m, i * 0.5, pan=0.25)
+        if m in (1, 9):
+            p.joue("cymbale", cymbale(0.7, graine=m), m, 0.0, pan=-0.2)
+        if m % 4 == 0:
+            for i, pos in enumerate((3.0, 3.25, 3.5, 3.75)):
+                p.joue("cc", caisse_claire(0.5 + 0.1 * i, graine=200 + m + i), m, pos)
+        # Cuivres : coups d'accent.
+        if m in (4, 8):
+            for note in acc.voix:
+                p.joue("cuivre", cuivre(mtof(note), 0.4 * b, 0.9), m, 3.5)
+    for m, pos, d, note in POURSUITE_THEME:
+        p.joue("theme", cuivre(mtof(note), d * b * 0.92, p.vel(0.8)), m, pos, pan=0.1)
+        p.joue("theme", cuivre(mtof(note - 12), d * b * 0.92, p.vel(0.55)), m, pos, pan=-0.1)
+
+    mix = mixe(
+        p,
+        {
+            "guitare": (1.1, 0.2, 0.12),
+            "basse": (0.94, 0.0, 0.0),
+            "orgue": (0.13, 0.2, 0.0),
+            "gc": (0.42, 0.02, 0.0),
+            "cc": (0.5, 0.18, 0.0),
+            "hh": (0.4, 0.05, 0.0),
+            "cymbale": (0.4, 0.2, 0.0),
+            "cuivre": (0.3, 0.25, 0.0),
+            "theme": (0.34, 0.25, 0.0),
+        },
+        {"duree": 1.6, "sombre": 0.45, "echo": p.sec(0.75), "retour": 0.3},
+    )
+    return maitrise(saturation(mix, 1.3), rms_cible_db=-19.0), p.boucle
+
+
+# ===========================================================================
+# 7. Bossa du quai — bossa nova (mi mineur / sol majeur, 136 bpm)
+# ===========================================================================
+
+AM9B = Accord(33, [55, 60, 64, 71], pc(9, 0, 4, 7, 11, 2))
+D9 = Accord(38, [54, 60, 64], pc(2, 6, 9, 0, 4, 11))
+GMAJ9 = Accord(31, [59, 62, 66, 69], pc(7, 11, 2, 6, 9, 4))
+CMAJ9 = Accord(36, [55, 59, 62, 64], pc(0, 4, 7, 11, 2, 6, 9))
+FSM7B5 = Accord(42, [57, 60, 64], pc(6, 9, 0, 4, 11))
+B7B9 = Accord(35, [57, 60, 63], pc(11, 3, 6, 9, 0, 7))
+EM9 = Accord(40, [55, 62, 66], pc(4, 7, 11, 2, 6, 9))
+B7ALT = Accord(35, [57, 63, 67], pc(11, 3, 9, 0, 7, 2))
+
+BOSSA_ACCORDS = [AM9B, D9, GMAJ9, CMAJ9, FSM7B5, B7B9, EM9, EM9, AM9B, D9, GMAJ9, CMAJ9, FSM7B5, B7B9, EM9, B7ALT]
+
+BOSSA_THEME = [
+    (1, 0, 1, 76), (1, 1, 1, 72), (1, 2, 1.5, 71), (1, 3.5, 0.5, 69),
+    (2, 0, 2, 72), (2, 2, 1, 74), (2, 3, 1, 76),
+    (3, 0, 3, 78), (3, 3, 1, 76),
+    (4, 0, 2, 74), (4, 2, 2, 71),
+    (5, 0, 1, 72), (5, 1, 1, 69), (5, 2, 2, 76),
+    (6, 0, 1.5, 75), (6, 1.5, 0.5, 72), (6, 2, 2, 71),
+    (7, 0, 4, 78),
+    (8, 0, 1, 79), (8, 1, 1, 78), (8, 2, 2, 74),
+    (9, 0, 1, 72), (9, 1, 1, 76), (9, 2, 1.5, 79), (9, 3.5, 0.5, 76),
+    (10, 0, 2, 78), (10, 2, 2, 76),
+    (11, 0, 1.5, 74), (11, 1.5, 0.5, 78), (11, 2, 2, 81),
+    (12, 0, 3, 79), (12, 3, 1, 76),
+    (13, 0, 2, 76), (13, 2, 2, 72),
+    (14, 0, 1, 71), (14, 1, 1, 75), (14, 2, 2, 78),
+    (15, 0, 3, 79), (15, 3, 1, 78),
+    (16, 0, 2, 75), (16, 2, 2, 71),
+]
+
+
+def bossa() -> tuple[np.ndarray, float]:
+    p = Partition(136, 4, 16, graine=77)
+    A = BOSSA_ACCORDS
+    verifie("bossa", BOSSA_THEME, A, 4)
+    b = p.sec(1)
+    accords_guitare = [[0.0, 1.0, 2.5, 3.5], [0.5, 1.5, 2.5]]
+    clave = [[0.0, 1.5, 3.0], [1.0, 2.5]]
+    for m in range(1, 17):
+        acc = A[m - 1]
+        r = acc.basse
+        quinte = r + 7 if r + 7 <= 45 else r - 5
+        # Guitare nylon : pouce sur la basse, accords syncopés.
+        for pos, note in ((0.0, r + 12), (2.0, quinte + 12)):
+            p.joue("guitare", pincee(mtof(note), 1.4 * b, p.vel(0.6), brillance=0.6, amorti=1.6, position=0.2), m, pos, pan=-0.2)
+        for pos in accords_guitare[(m - 1) % 2]:
+            for i, note in enumerate(acc.voix):
+                p.joue("guitare", pincee(mtof(note), 0.45 * b, p.vel(0.42), brillance=0.7, amorti=3.0, position=0.18), m, pos + 0.008 * i, pan=-0.25 + 0.05 * i)
+        # Contrebasse : noire pointée, croche.
+        for pos, d, note in [(0.0, 1.4, r), (1.5, 0.45, r), (2.0, 1.4, quinte), (3.5, 0.45, r)]:
+            p.joue("basse", contrebasse(mtof(note), d * b, p.vel(0.7)), m, pos)
+        # Percussions légères.
+        for i in range(16):
+            p.joue("shaker", shaker(0.32 if i % 4 == 0 else 0.2, graine=m * 23 + i), m, i * 0.25, pan=0.4, humain=0.003)
+        for pos in clave[(m - 1) % 2]:
+            p.joue("clave", rimshot(p.vel(0.45), graine=m + int(pos * 2)), m, pos, pan=0.2)
+        for pos in (0.0, 2.0):
+            p.joue("gc", grosse_caisse(p.vel(0.5), graine=m), m, pos)
+        p.joue("gc", grosse_caisse(p.vel(0.35), graine=m + 3), m, 1.5)
+    for m, pos, d, note in BOSSA_THEME:
+        p.joue("flute", flute(mtof(note), d * b * 0.96, p.vel(0.65)), m, pos, pan=0.15)
+    mix = mixe(
+        p,
+        {
+            "guitare": (0.75, 0.2, 0.0),
+            "basse": (0.75, 0.03, 0.0),
+            "shaker": (0.67, 0.08, 0.0),
+            "clave": (0.55, 0.15, 0.0),
+            "gc": (0.45, 0.02, 0.0),
+            "flute": (0.35, 0.32, 0.1),
+        },
+        {"duree": 1.9, "sombre": 0.5, "echo": p.sec(0.75), "retour": 0.25},
+    )
+    return maitrise(mix, rms_cible_db=-20.0), p.boucle
+
+
+# ===========================================================================
+# 8. Brume — calme, sans percussion (ré majeur lydien, 64 bpm)
+# ===========================================================================
+
+DMAJ9 = Accord(38, [54, 57, 61, 64], pc(2, 6, 9, 1, 4))
+BM11 = Accord(35, [57, 62, 64, 66], pc(11, 2, 6, 9, 4, 1))
+GMAJ7S11 = Accord(31, [54, 57, 59, 61], pc(7, 11, 2, 6, 9, 1, 4))
+EM9B = Accord(40, [55, 59, 62, 66], pc(4, 7, 11, 2, 6, 9))
+A13SUS = Accord(33, [55, 59, 62, 66], pc(9, 2, 4, 7, 11, 6))
+
+BRUME_ACCORDS = [DMAJ9, DMAJ9, BM11, BM11, GMAJ7S11, GMAJ7S11, EM9B, A13SUS, DMAJ9, BM11, GMAJ7S11, A13SUS]
+
+BRUME_THEME = [
+    (1, 2, 2, 76), (2, 0, 3, 73), (3, 0, 4, 74), (4, 2, 2, 69),
+    (5, 0, 3, 71), (6, 0, 2, 73), (6, 2, 2, 74), (7, 0, 4, 71),
+    (8, 0, 2, 69), (8, 2, 2, 71), (9, 0, 4, 73), (10, 0, 2, 74), (10, 2, 2, 76),
+    (11, 0, 4, 78), (12, 0, 4, 76),
+]
+
+
+def brume() -> tuple[np.ndarray, float]:
+    p = Partition(64, 4, 12, graine=88, queue=6.0)
+    A = BRUME_ACCORDS
+    verifie("brume", BRUME_THEME, A, 4)
+    b = p.sec(1)
+    rng = np.random.default_rng(5)
+    for m in range(1, 13):
+        acc = A[m - 1]
+        # Nappe très lente, une octave sous les voix.
+        for note in acc.voix:
+            p.joue("nappe", nappe(mtof(note), 4 * b, 0.55, ouverture=1100, voix=3, ecart=7, attaque=2.0, relache=3.0, graine=m), m, 0.0, humain=0)
+        p.joue("basse", nappe(mtof(acc.basse + 12), 4 * b, 0.6, ouverture=500, voix=2, ecart=4, attaque=1.5, relache=2.5, graine=m + 40), m, 0.0, humain=0)
+        # Piano feutré : quelques notes de l'accord, jamais les mêmes places.
+        places = sorted(rng.choice([0.0, 0.5, 1.0, 1.5, 2.5, 3.0, 3.5], size=3, replace=False))
+        for pos in places:
+            note = int(rng.choice(acc.voix)) + 12
+            p.joue("piano", piano_feutre(mtof(note), 2.5 * b, p.vel(0.4, 0.08)), m, float(pos), pan=float(rng.uniform(-0.4, 0.4)), humain=0.01)
+    for m, pos, d, note in BRUME_THEME:
+        p.joue("melodie", piano_feutre(mtof(note), d * b, p.vel(0.55, 0.04)), m, pos, pan=0.05)
+        p.joue("verre", celesta(mtof(note + 12), d * b, 0.25), m, pos + 0.03, pan=0.3)
+    mix = mixe(
+        p,
+        {"nappe": (0.18, 0.6, 0.0), "basse": (0.22, 0.3, 0.0), "piano": (0.5, 0.55, 0.25), "melodie": (0.7, 0.5, 0.2), "verre": (0.12, 0.8, 0.3)},
+        {"duree": 4.5, "sombre": 0.55, "predelai": 0.04, "echo": p.sec(1.5), "retour": 0.35},
+    )
+    return maitrise(mix, rms_cible_db=-21.0), p.boucle
+
+
+# ===========================================================================
+# 9. Boîte à neige — berceuse de Noël (sol majeur, 6/8)
+# ===========================================================================
+
+G_M = Accord(43, [55, 59, 62], pc(7, 11, 2, 9, 4))
+E_M = Accord(40, [55, 59, 64], pc(4, 7, 11, 2, 6))
+C_M = Accord(36, [55, 60, 64], pc(0, 4, 7, 2, 9, 11))
+D_M = Accord(38, [54, 57, 62], pc(2, 6, 9, 4, 11))
+A_M = Accord(45, [57, 60, 64], pc(9, 0, 4, 7, 2, 11))
+D_7 = Accord(38, [54, 57, 60], pc(2, 6, 9, 0, 4))
+G_7 = Accord(43, [53, 59, 62], pc(7, 11, 2, 5, 9))
+C_MIN = Accord(36, [55, 60, 63], pc(0, 3, 7, 2, 10))
+G_D = Accord(38, [55, 59, 62], pc(7, 11, 2, 9, 4))
+
+NEIGE_ACCORDS = [G_M, E_M, C_M, D_M, G_M, E_M, A_M, D_7, G_M, G_7, C_M, C_MIN, G_D, D_7, G_M, D_7]
+
+# Temps en croches (six par mesure).
+NEIGE_THEME = [
+    (1, 0, 2, 74), (1, 2, 1, 71), (1, 3, 2, 79), (1, 5, 1, 78),
+    (2, 0, 3, 76), (2, 3, 2, 71), (2, 5, 1, 67),
+    (3, 0, 2, 72), (3, 2, 1, 76), (3, 3, 3, 79),
+    (4, 0, 2, 78), (4, 2, 1, 76), (4, 3, 3, 74),
+    (5, 0, 2, 74), (5, 2, 1, 79), (5, 3, 2, 83), (5, 5, 1, 81),
+    (6, 0, 3, 79), (6, 3, 2, 76), (6, 5, 1, 71),
+    (7, 0, 2, 72), (7, 2, 1, 76), (7, 3, 2, 81), (7, 5, 1, 79),
+    (8, 0, 3, 78), (8, 3, 3, 72),
+    (9, 0, 2, 71), (9, 2, 1, 74), (9, 3, 3, 79),
+    (10, 0, 2, 77), (10, 2, 1, 74), (10, 3, 3, 71),
+    (11, 0, 2, 76), (11, 2, 1, 79), (11, 3, 3, 84),
+    (12, 0, 3, 75), (12, 3, 3, 79),
+    (13, 0, 2, 74), (13, 2, 1, 71), (13, 3, 3, 79),
+    (14, 0, 2, 78), (14, 2, 1, 81), (14, 3, 3, 72),
+    (15, 0, 3, 71), (15, 3, 3, 74),
+    (16, 0, 3, 78), (16, 3, 3, 74),
+]
+
+
+def boite_a_neige() -> tuple[np.ndarray, float]:
+    p = Partition(180, 6, 16, graine=99, queue=4.0)
+    A = NEIGE_ACCORDS
+    verifie("neige", NEIGE_THEME, A, 6)
+    b = p.sec(1)
+    for m in range(1, 17):
+        acc = A[m - 1]
+        # Le bas de la boîte : basse puis accord égrené.
+        p.joue("boite", boite_a_musique(mtof(acc.basse + 12), vel=p.vel(0.6)), m, 0.0, pan=-0.15)
+        for i, note in enumerate([acc.voix[0], acc.voix[1], acc.voix[2], acc.voix[1]]):
+            p.joue("boite", boite_a_musique(mtof(note), vel=p.vel(0.42)), m, 2.0 + i, pan=-0.1 + 0.08 * i)
+        # Cordes douces.
+        for note in acc.voix:
+            p.joue("cordes", cordes(mtof(note), 6 * b * 0.98, 0.45, attaque=0.6, relache=0.9, brillance=1800), m, 0.0, humain=0)
+        if m > 8:
+            p.joue("grelots", grelots(p.vel(0.35), graine=m), m, 0.0, pan=0.35)
+        if m in (1, 9):
+            p.joue("triangle", triangle(0.35), m, 0.0, pan=0.5)
+    for m, pos, d, note in NEIGE_THEME:
+        p.joue("melodie", boite_a_musique(mtof(note), d * b, p.vel(0.7)), m, pos, pan=0.1)
+        if m > 8:
+            p.joue("flute", flute(mtof(note), d * b * 0.95, p.vel(0.45)), m, pos, pan=-0.2)
+    mix = mixe(
+        p,
+        {"boite": (0.5, 0.4, 0.0), "cordes": (0.2, 0.5, 0.0), "grelots": (1.1, 0.3, 0.0), "triangle": (0.25, 0.4, 0.0), "melodie": (0.62, 0.4, 0.18), "flute": (0.28, 0.4, 0.0)},
+        {"duree": 3.0, "sombre": 0.4, "predelai": 0.03, "echo": p.sec(3), "retour": 0.25},
+    )
+    return maitrise(mix, rms_cible_db=-20.5), p.boucle
+
+
 MORCEAUX = {
     "filature": ("Filature", filature),
     "veillee": ("Veillée", veillee),
     "salle-de-jeux": ("Salle de jeux", salle_de_jeux),
     "declassifie": ("Déclassifié", recap),
+    "planque": ("Planque", planque),
+    "poursuite": ("Poursuite", poursuite),
+    "bossa": ("Bossa du quai", bossa),
+    "brume": ("Brume", brume),
+    "neige": ("Boîte à neige", boite_a_neige),
 }

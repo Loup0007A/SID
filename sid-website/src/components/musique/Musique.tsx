@@ -1,26 +1,27 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
+import Link from "@/components/Lien";
 import { SidIcon } from "@/components/icons/SidIcon";
-import { abonner, activerMusique, choisirMorceau, etatMusique, etatServeur, refuserMusique, sourdine } from "@/lib/musique/moteur";
-import { MORCEAUX, morceauPour } from "@/lib/musique/pistes";
+import { abonner, activerMusique, choisirLieu, etatMusique, etatServeur, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
+import { CLES_MORCEAUX, LIEUX, MORCEAUX, lieuPour, type CleMorceau } from "@/lib/musique/pistes";
 
 /** État du lecteur, pour l'interface. */
 export function useMusique() {
   return useSyncExternalStore(abonner, etatMusique, etatServeur);
 }
 
-/** Choisit le morceau de la page (dans la mise en page du Dossier Central). `noel` : null tant que le décor n'est pas connu. */
+/** Indique au lecteur l'endroit de la page (dans la mise en page du Dossier Central). `noel` : null tant que le décor n'est pas connu. */
 export function MusiqueDirecteur({ noel }: { noel: boolean | null }) {
   const chemin = usePathname() ?? "/dashboard";
   const { prefs } = useMusique();
-  const cle = noel === null ? null : morceauPour(chemin, noel && prefs.fetes);
+  const lieu = noel === null ? null : lieuPour(chemin, noel && prefs.fetes);
   useEffect(() => {
-    if (cle) choisirMorceau(cle);
-  }, [cle, prefs.morceau, prefs.active]);
-  useEffect(() => () => choisirMorceau(null), []);
+    if (lieu) choisirLieu(lieu);
+  }, [lieu]);
+  useEffect(() => () => choisirLieu(null), []);
   return null;
 }
 
@@ -33,28 +34,63 @@ export function useSourdine(raison: string, niveau: number, actif = true) {
   }, [raison, niveau, actif]);
 }
 
-/** Bouton de l'en-tête : couper ou remettre la musique ; invitation la première fois. */
+export const MODES: { v: Mode; titre: string; aide: string }[] = [
+  { v: "page", titre: "Selon l'endroit", aide: "Un morceau pour chaque endroit du site." },
+  { v: "un", titre: "Toujours le même", aide: "Un seul morceau partout." },
+  { v: "liste", titre: "Ma sélection", aide: "Tes morceaux préférés, l'un après l'autre." },
+];
+
+/** Bouton de l'en-tête et mini-lecteur : marche/arrêt, morceau, volume, façon de choisir. */
 export function MusiqueBouton() {
   const e = useMusique();
+  const { prefs } = e;
   const [invite, setInvite] = useState(false);
+  const [ouvert, setOuvert] = useState(false);
+  const racine = useRef<HTMLSpanElement>(null);
+  const panneau = useId();
+
   useEffect(() => {
-    if (e.prefs.choisi) return setInvite(false);
+    if (prefs.choisi) return setInvite(false);
     const t = setTimeout(() => setInvite(true), 2500);
     return () => clearTimeout(t);
-  }, [e.prefs.choisi]);
+  }, [prefs.choisi]);
 
+  // Fermeture : clic ailleurs, Échap.
+  useEffect(() => {
+    if (!ouvert) return;
+    const dehors = (ev: PointerEvent) => {
+      if (!racine.current?.contains(ev.target as Node)) setOuvert(false);
+    };
+    const touche = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setOuvert(false);
+        racine.current?.querySelector<HTMLButtonElement>("button.musique-bouton")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", dehors);
+    document.addEventListener("keydown", touche);
+    return () => {
+      document.removeEventListener("pointerdown", dehors);
+      document.removeEventListener("keydown", touche);
+    };
+  }, [ouvert]);
+
+  const allume = prefs.active;
   const titre = e.piste ? MORCEAUX[e.piste].titre : null;
-  const allume = e.prefs.active;
-  const label = !allume ? "Mettre la musique" : e.attente ? "Lancer la musique" : "Couper la musique";
   const bulle = !allume ? "Musique coupée" : e.erreur ? "Musique indisponible" : e.chargement ? "Musique : chargement…" : `Musique : ${titre ?? "…"}`;
+  const ici = e.lieu ?? "central";
 
   return (
-    <span className="relative shrink-0">
+    <span ref={racine} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => activerMusique(!allume || e.attente)}
-        aria-label={label}
-        aria-pressed={allume}
+        onClick={() => {
+          setOuvert((o) => !o);
+          setInvite(false);
+        }}
+        aria-label={`Musique : ${allume ? (titre ?? "activée") : "coupée"}`}
+        aria-expanded={ouvert}
+        aria-controls={panneau}
         title={bulle}
         className={clsx(
           "musique-bouton relative flex h-9 w-9 items-center justify-center rounded-lg border bg-white/5 text-paper hover:bg-white/10",
@@ -74,10 +110,91 @@ export function MusiqueBouton() {
           <span className="musique-barre" aria-hidden />
         ) : null}
       </button>
-      {invite && !e.prefs.choisi && (
+
+      {ouvert && (
+        <div id={panneau} role="dialog" aria-label="Musique" className="musique-panneau">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-display text-lg uppercase leading-none tracking-wide text-ink">Musique</p>
+            <label className="musique-interrupteur" title={allume ? "Couper la musique" : "Mettre la musique"}>
+              <input type="checkbox" checked={allume} onChange={(ev) => activerMusique(ev.target.checked)} aria-label="Musique du site" autoFocus />
+              <span aria-hidden />
+            </label>
+          </div>
+
+          <div className="mt-3 rounded-lg bg-ink/5 px-3 py-2">
+            <p className="font-mono text-[11px] text-ink/70">
+              {!allume ? "Coupée" : e.attente ? "Démarre au prochain clic" : e.chargement ? "Chargement…" : prefs.mode === "liste" ? "Ma sélection" : prefs.mode === "un" ? "Toujours le même" : LIEUX[ici].nom}
+            </p>
+            <p className="truncate font-body text-base font-extrabold text-ink">{titre ?? "—"}</p>
+            {e.piste && <p className="truncate font-body text-xs text-ink/75">{MORCEAUX[e.piste].style}</p>}
+          </div>
+
+          {prefs.mode === "liste" ? (
+            <button type="button" onClick={suivant} disabled={!allume || prefs.liste.length < 2} className="musique-action mt-2 w-full">
+              Morceau suivant
+            </button>
+          ) : (
+            <label className="mt-2 block">
+              <span className="font-body text-xs font-semibold text-ink/80">{prefs.mode === "un" ? "Partout" : `Ici (${LIEUX[ici].nom})`}</span>
+              <select
+                className="musique-choix mt-1 w-full"
+                value={prefs.mode === "un" ? prefs.unique : prefs.lieux[ici]}
+                onChange={(ev) => {
+                  const v = ev.target.value as CleMorceau;
+                  if (prefs.mode === "un") reglerMusique({ unique: v });
+                  else reglerMusique({ lieux: { ...prefs.lieux, [ici]: v } });
+                }}
+              >
+                {CLES_MORCEAUX.map((k) => (
+                  <option key={k} value={k}>
+                    {MORCEAUX[k].titre} — {MORCEAUX[k].style}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="mt-3 flex items-center gap-3">
+            <span className="font-body text-xs font-semibold text-ink/80">Volume</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(prefs.volume * 100)}
+              onChange={(ev) => reglerMusique({ volume: Number(ev.target.value) / 100 })}
+              aria-label="Volume de la musique"
+              className="min-w-0 flex-1 accent-[#c8261f]"
+            />
+            <span className="w-9 text-right font-mono text-xs text-ink/75">{Math.round(prefs.volume * 100)}</span>
+          </label>
+
+          <div role="radiogroup" aria-label="Façon de choisir" className="mt-3 grid grid-cols-3 gap-1">
+            {MODES.map((m) => (
+              <button
+                key={m.v}
+                type="button"
+                role="radio"
+                aria-checked={prefs.mode === m.v}
+                title={m.aide}
+                onClick={() => reglerMusique({ mode: m.v })}
+                className={clsx("musique-mode", prefs.mode === m.v && "is-on")}
+              >
+                {m.titre}
+              </button>
+            ))}
+          </div>
+
+          <Link href="/dashboard/settings#son" scroll={false} onClick={() => setOuvert(false)} className="mt-3 block text-center font-body text-xs font-bold text-ink underline underline-offset-2">
+            Tous les morceaux et réglages
+          </Link>
+        </div>
+      )}
+
+      {invite && !prefs.choisi && !ouvert && (
         <span role="group" aria-label="Musique du site" className="musique-invite">
           <span className="block font-body text-sm font-bold text-ink">Le S.I.D. a sa musique.</span>
-          <span className="mt-0.5 block font-body text-xs text-ink/75">Des morceaux composés pour lui, selon la page. Le volume se règle dans Réglages.</span>
+          <span className="mt-0.5 block font-body text-xs text-ink/75">Neuf morceaux composés pour lui : selon l&apos;endroit, toujours le même ou ta sélection.</span>
           <span className="mt-2 flex gap-2">
             <button type="button" onClick={() => activerMusique(true)} className="rounded-md bg-ink px-3 py-1.5 font-body text-xs font-bold text-paper hover:bg-red">
               Écouter
