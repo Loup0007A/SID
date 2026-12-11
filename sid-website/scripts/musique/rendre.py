@@ -28,7 +28,7 @@ from synthe import SR
 ICI = Path(__file__).resolve().parent
 SORTIE = ICI.parent.parent / "public" / "musique"
 # À augmenter quand un morceau change : le nom du fichier change avec (cache d'un an).
-VERSION = 2
+VERSION = 3
 
 
 def encode(st: np.ndarray, chemin: Path) -> None:

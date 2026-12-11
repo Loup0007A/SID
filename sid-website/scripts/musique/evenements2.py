@@ -16,6 +16,10 @@ from ecriture import accord, grille, melodie
 from evenements import _voix_basse
 from morceaux import Partition, maitrise, mixe, verifie
 from synthe import (
+    saxo,
+    violon,
+    harmonica,
+    ocarina,
     accordeon,
     balais,
     basse_douce,
@@ -184,8 +188,8 @@ def slow() -> tuple[np.ndarray, float]:
             for k in range(3):
                 p.joue("hh", charleston(0.18 if k == 0 else 0.1, graine=m * 13 + beat * 3 + k), m, beat + k * t3, pan=0.35, humain=0.002)
         tenue(p, "choeur", acc, m, lambda f, d, v: choeur(f, d, v, voyelle="ou", attaque=0.3, relache=0.7, graine=m), 4, vel=0.45)
-    joue_mel(p, "sax", theme, cuivre, vel=0.7, pan=0.05)
-    mix = mixe(p, {"piano": (0.18, 0.3, 0), "basse": (0.75, 0.1, 0), "gc": (0.45, 0.05, 0), "rim": (1.6, 0.5, 0), "hh": (1.0, 0.1, 0), "choeur": (0.28, 0.5, 0), "sax": (0.42, 0.4, 0.15)}, {"duree": 2.6, "sombre": 0.5, "predelai": 0.03, "echo": p.sec(0.75), "retour": 0.25})
+    joue_mel(p, "saxo", theme, saxo, vel=0.7, pan=0.05)
+    mix = mixe(p, {"piano": (0.18, 0.3, 0), "basse": (0.75, 0.1, 0), "gc": (0.45, 0.05, 0), "rim": (1.6, 0.5, 0), "hh": (1.0, 0.1, 0), "choeur": (0.28, 0.5, 0), "saxo": (0.42, 0.4, 0.15)}, {"duree": 2.6, "sombre": 0.5, "predelai": 0.03, "echo": p.sec(0.75), "retour": 0.25})
     return maitrise(mix, rms_cible_db=-20.0), p.boucle
 
 
@@ -459,8 +463,8 @@ def sous_bois() -> tuple[np.ndarray, float]:
                 p.table.pose("oiseaux", oiseau(float(rng.uniform(0.15, 0.35)), graine=int(rng.integers(1e6))), p.t(m, float(rng.uniform(0, 4))), pan=float(rng.uniform(-0.9, 0.9)))
     p.table.pose("vent", vent(p.boucle + 3.0, 0.25), 0.0)
     joue_mel(p, "piano", theme, piano_feutre, vel=0.6, pan=0.1, fact=1.2)
-    joue_mel(p, "flute", theme, flute, vel=0.5, pan=0.25, depuis=5)
-    mix = mixe(p, {"nappe": (0.35, 0.5, 0), "gauche": (0.3, 0.4, 0), "oiseaux": (0.55, 0.5, 0), "vent": (0.4, 0.2, 0), "piano": (0.65, 0.45, 0.2), "flute": (0.22, 0.45, 0.2)}, {"duree": 3.2, "sombre": 0.45, "predelai": 0.04, "echo": p.sec(1.5), "retour": 0.3})
+    joue_mel(p, "ocarina", theme, ocarina, vel=0.5, pan=0.25, depuis=5)
+    mix = mixe(p, {"nappe": (0.35, 0.5, 0), "gauche": (0.3, 0.4, 0), "oiseaux": (0.55, 0.5, 0), "vent": (0.4, 0.2, 0), "piano": (0.65, 0.45, 0.2), "ocarina": (0.22, 0.45, 0.2)}, {"duree": 3.2, "sombre": 0.45, "predelai": 0.04, "echo": p.sec(1.5), "retour": 0.3})
     return maitrise(mix, rms_cible_db=-21.0), p.boucle
 
 
@@ -507,8 +511,8 @@ def pique_nique() -> tuple[np.ndarray, float]:
             for k in range(coups):
                 p.joue("mandoline", pincee(mtof(n + 12), 0.3 * b, p.vel(0.55 if k == 0 else 0.4), brillance=1.6, amorti=5.0, position=0.1), m, pos + k * 0.25, pan=0.25, humain=0.003)
         else:
-            p.joue("violon", cordes(mtof(n + 12), d * b * 0.95, 0.6, attaque=0.03, relache=0.15, brillance=4200), m, pos, pan=0.25, humain=0.003)
-    mix = mixe(p, {"guitare": (0.45, 0.2, 0), "basse": (0.7, 0.1, 0), "shaker": (0.8, 0.1, 0), "balais": (0.8, 0.2, 0), "gc": (0.4, 0.05, 0), "mandoline": (0.8, 0.25, 0), "violon": (0.6, 0.3, 0)}, {"duree": 1.8, "sombre": 0.45})
+            p.joue("harmonica", harmonica(mtof(n), d * b * 0.95, p.vel(0.7)), m, pos, pan=0.25, humain=0.003)
+    mix = mixe(p, {"guitare": (0.45, 0.2, 0), "basse": (0.7, 0.1, 0), "shaker": (0.8, 0.1, 0), "balais": (0.8, 0.2, 0), "gc": (0.4, 0.05, 0), "mandoline": (0.8, 0.25, 0), "harmonica": (0.6, 0.3, 0)}, {"duree": 1.8, "sombre": 0.45})
     return maitrise(mix, rms_cible_db=-19.5), p.boucle
 
 
@@ -639,9 +643,9 @@ def guinguette() -> tuple[np.ndarray, float]:
         p.joue("basse", contrebasse(mtof(grave(acc, 33) + 7), 0.9 * b, p.vel(0.6)), m, 2)
         for pos in range(4):
             p.joue("balais", balais(p.vel(0.4 if pos % 2 else 0.28), graine=m * 4 + pos), m, pos, pan=0.3)
-    joue_mel(p, "accordeon", theme, accordeon, vel=0.72, pan=0.1, fact=0.9)
+    joue_mel(p, "violon", theme, violon, vel=0.72, pan=0.1, fact=0.9)
     joue_mel(p, "clarinette", theme, clarinette, vel=0.5, pan=-0.25, transp=-12, depuis=13)
-    mix = mixe(p, {"pompe": (0.9, 0.15, 0), "basse": (0.6, 0.1, 0), "balais": (0.8, 0.15, 0), "accordeon": (0.55, 0.3, 0.1), "clarinette": (0.25, 0.3, 0)}, {"duree": 1.8, "sombre": 0.5, "echo": p.sec(0.75), "retour": 0.2})
+    mix = mixe(p, {"pompe": (0.9, 0.15, 0), "basse": (0.6, 0.1, 0), "balais": (0.8, 0.15, 0), "violon": (0.55, 0.3, 0.1), "clarinette": (0.25, 0.3, 0)}, {"duree": 1.8, "sombre": 0.5, "echo": p.sec(0.75), "retour": 0.2})
     return maitrise(mix, rms_cible_db=-19.5), p.boucle
 
 
@@ -993,9 +997,9 @@ def village() -> tuple[np.ndarray, float]:
     for m in (1, 9):
         for k, note in enumerate([51, 46]):
             p.table.pose("cloches", cloche(mtof(note), 0.4, duree=6.0), p.t(m, k * 1.5), pan=-0.5 + k)
-    joue_mel(p, "flute", theme, flute, vel=0.6, pan=0.1)
+    joue_mel(p, "violon", theme, violon, vel=0.6, pan=0.1)
     joue_mel(p, "celesta", theme, celesta, vel=0.45, pan=0.2, transp=12)
-    mix = mixe(p, {"choeur": (0.35, 0.5, 0), "cordes": (0.25, 0.45, 0), "graves": (0.3, 0.35, 0), "celesta": (0.35, 0.45, 0.2), "grelots": (1.2, 0.3, 0), "timbale": (0.6, 0.45, 0), "cloches": (0.6, 0.7, 0), "flute": (0.25, 0.45, 0.15)}, {"duree": 3.4, "sombre": 0.5, "predelai": 0.04, "echo": p.sec(1.5), "retour": 0.25})
+    mix = mixe(p, {"choeur": (0.35, 0.5, 0), "cordes": (0.25, 0.45, 0), "graves": (0.3, 0.35, 0), "celesta": (0.35, 0.45, 0.2), "grelots": (1.2, 0.3, 0), "timbale": (0.6, 0.45, 0), "cloches": (0.6, 0.7, 0), "violon": (0.25, 0.45, 0.15)}, {"duree": 3.4, "sombre": 0.5, "predelai": 0.04, "echo": p.sec(1.5), "retour": 0.25})
     return maitrise(mix, rms_cible_db=-20.5), p.boucle
 
 

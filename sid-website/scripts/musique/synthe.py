@@ -949,3 +949,184 @@ def sirene(duree: float, vel: float = 0.3) -> np.ndarray:
     y = np.sin(TAU * ph) + 0.3 * np.sin(TAU * 2 * ph) + 0.15 * np.sin(TAU * 3 * ph)
     y = passe_bas(y, 1800, 2)
     return fondu(y * vel, 0.4, duree - 0.6, 0.6)
+
+
+# ---------------------------------------------------------------------------
+# Lot 119 : vraies basses et voix solistes, pour que chaque morceau ait son son.
+# ---------------------------------------------------------------------------
+
+
+def basse_808(f: float, duree: float, vel: float = 0.8, depuis: float | None = None) -> np.ndarray:
+    """Basse 808 : sinus profond, attaque qui tombe en hauteur, glissé depuis la note d'avant."""
+    rel = 0.12
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = f * (1 + 0.6 * np.exp(-t / 0.012))
+    if depuis:
+        g = np.clip(t / 0.09, 0, 1)
+        fr = fr * (depuis / f) ** (1 - g * g * (3 - 2 * g))
+    ph = np.cumsum(fr / SR)
+    y = np.sin(TAU * ph)
+    y = np.tanh(2.2 * y) / np.tanh(2.2)
+    clic = passe_bande(_bruit(n, int(f) + 41), 800, 4000) * np.exp(-t * 300) * 0.15
+    env = np.exp(-t / max(0.35, duree * 0.9))
+    return fondu((y * env + clic) * vel, 0.002, duree, rel)
+
+
+def basse_reese(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
+    """Basse « reese » : scies désaccordées qui grondent, filtre qui respire, sous-grave."""
+    rel = 0.2
+    n = ech(duree + rel)
+    t = temps(n)
+    y = sum(scie(np.full(n, f * 2 ** (c / 1200)), depart=i / 3) for i, c in enumerate((-14, 0, 13)))
+    y = y / 3
+    respire = 500 + 450 * (0.5 + 0.5 * np.sin(TAU * 0.35 * t - 1.2))
+    morceaux_ = []
+    bloc = ech(0.02)
+    for i in range(0, n, bloc):
+        morceaux_.append(passe_bas(y[max(0, i - bloc) : i + bloc], float(respire[i]), 2)[min(i, bloc) : min(i, bloc) + bloc])
+    y = np.concatenate(morceaux_)[:n]
+    y = np.tanh(2.0 * y) * 0.6 + 0.7 * np.sin(TAU * f * t)
+    return fondu(y * vel, 0.02, duree, rel)
+
+
+def basse_slap(f: float, duree: float, vel: float = 0.8, pop: bool = False) -> np.ndarray:
+    """Basse slap : pouce qui frappe (ou corde tirée, « pop »), timbre qui se ferme vite."""
+    rel = 0.06
+    n = ech(duree + rel)
+    t = temps(n)
+    y = scie(np.full(n, f)) * 0.6 + pulsation(np.full(n, f), 0.4) * 0.4
+    ouverture = (4500 if pop else 2600) * np.exp(-t * 18) + 300
+    y = passe_bas(y, 2200 if pop else 1500, 2) * (0.6 + 0.4 * (ouverture / ouverture[0]))
+    y += 0.8 * np.sin(TAU * f * t) * np.exp(-t * 4)
+    frappe = passe_bande(_bruit(n, int(f) + 43), 1800 if pop else 300, 6000 if pop else 1800) * np.exp(-t * 180) * (0.6 if pop else 0.4)
+    return fondu((np.tanh(1.6 * y) + frappe) * vel, 0.001, duree, rel)
+
+
+def basse_synth(f: float, duree: float, vel: float = 0.8, brillance: float = 1.0) -> np.ndarray:
+    """Basse de synthé : scie et carré, filtre qui se referme (années 80, house)."""
+    rel = 0.05
+    n = ech(duree + rel)
+    t = temps(n)
+    y = scie(np.full(n, f)) * 0.7 + pulsation(np.full(n, f * 0.5), 0.5) * 0.5
+    fc = 250 + 2200 * brillance * np.exp(-t * 14)
+    y = passe_bas(y * (0.7 + 0.3 * np.exp(-t * 14)), float(fc.mean()) + 200, 2)
+    y = np.tanh(1.8 * y) + 0.5 * np.sin(TAU * f * t)
+    return fondu(y * vel, 0.003, duree, rel)
+
+
+def sub_sinus(f: float, duree: float, vel: float = 0.7, attaque: float = 0.25) -> np.ndarray:
+    """Sous-grave tenu : sinus et un peu d'harmoniques (pour qu'il s'entende aussi sur un téléphone)."""
+    rel = 0.6
+    n = ech(duree + rel)
+    t = temps(n)
+    y = np.sin(TAU * f * t) + 0.22 * np.sin(TAU * 2 * f * t + 0.3) + 0.08 * np.sin(TAU * 3 * f * t + 0.7)
+    return fondu(y * vel, attaque, duree, rel)
+
+
+def tuba(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
+    """Tuba : cuivre grave, rond, avec du corps."""
+    y = passe_bas(cuivre(f, duree, vel), min(1400, 7 * f), 2) * 1.4
+    n = y.shape[0]
+    t = temps(n)
+    corps = np.sin(TAU * f * t) * np.minimum(1, t / 0.04) * np.exp(-t / max(0.3, duree)) * 0.5 * vel
+    return y + corps
+
+
+def saxo(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Saxophone : anche (harmoniques fortes), souffle, vibrato expressif, attaque un peu glissée."""
+    rel = 0.12
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = vibrato(f, n, vitesse=5.2, cents=18, retard=0.25) * (1 - 0.02 * np.exp(-t * 25))
+    ph = np.cumsum(fr / SR)
+    y = np.zeros(n)
+    eclat = 0.55 + 0.45 * vel
+    for k in range(1, int(min(24, 9000 / f)) + 1):
+        y += (eclat ** (k * 0.5)) / k**0.9 * np.sin(TAU * k * ph + 0.4 * k)
+    y = passe_bande(y, f * 0.8, min(5500, f * 14), 1)
+    souffle = passe_bande(_bruit(n, int(f) + 45), 1500, 7000) * 0.05
+    y = np.tanh(1.4 * y) + souffle
+    return fondu(y * 0.6 * (0.35 + 0.65 * vel), 0.035, duree, rel)
+
+
+def trompette_sourdine(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Trompette bouchée (sourdine wah-wah) : nasillarde, lointaine."""
+    y = cuivre(f, duree, vel)
+    y = passe_bande(y, max(500, f * 1.4), min(4200, f * 7), 2) * 2.2
+    n = y.shape[0]
+    t = temps(n)
+    return y * (0.85 + 0.15 * np.sin(TAU * 3.2 * t))
+
+
+def hautbois(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Hautbois : anche double, nasillard et chantant."""
+    rel = 0.1
+    n = ech(duree + rel)
+    fr = vibrato(f, n, vitesse=5.5, cents=10, retard=0.3)
+    ph = np.cumsum(fr / SR)
+    y = np.zeros(n)
+    for k, a in ((1, 0.6), (2, 1.0), (3, 0.8), (4, 0.55), (5, 0.35), (6, 0.2), (7, 0.12)):
+        if f * k < 12000:
+            y += a * np.sin(TAU * k * ph + 0.5 * k)
+    y = passe_bande(y, 700, 6000, 1)
+    souffle = passe_bande(_bruit(n, int(f) + 47), 2000, 7000) * 0.03
+    return fondu((y * 0.45 + souffle) * (0.35 + 0.65 * vel), 0.05, duree, rel)
+
+
+def sifflement(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Quelqu'un qui siffle : sinus pur, souffle, petit glissé d'attaque."""
+    rel = 0.08
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = vibrato(f, n, vitesse=6.0, cents=20, retard=0.2) * (1 - 0.03 * np.exp(-t * 30))
+    ph = np.cumsum(fr / SR)
+    y = np.sin(TAU * ph) + 0.04 * np.sin(TAU * 2 * ph)
+    souffle = passe_bande(_bruit(n, int(f) + 49), f * 0.9, f * 1.3) * 0.12
+    return fondu((y + souffle) * (0.3 + 0.7 * vel), 0.03, duree, rel)
+
+
+def ocarina(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Ocarina : rond, presque un sinus, souffle doux et attaque « soufflée »."""
+    rel = 0.1
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = vibrato(f, n, vitesse=4.5, cents=9, retard=0.35)
+    ph = np.cumsum(fr / SR)
+    y = np.sin(TAU * ph) + 0.06 * np.sin(TAU * 3 * ph)
+    souffle = passe_bande(_bruit(n, int(f) + 51), f * 0.7, f * 2.5) * (0.05 + 0.15 * np.exp(-t * 20))
+    return fondu((y + souffle) * (0.3 + 0.7 * vel), 0.04, duree, rel)
+
+
+def harmonica(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Harmonica : anche libre, un peu de battement, souffle."""
+    rel = 0.08
+    n = ech(duree + rel)
+    t = temps(n)
+    y = pulsation(np.full(n, f), 0.42) * 0.6 + pulsation(np.full(n, f * 1.004), 0.42) * 0.4
+    y = passe_bande(y, 500, 4500, 2) * (0.9 + 0.1 * np.sin(TAU * 5.5 * t))
+    souffle = passe_bande(_bruit(n, int(f) + 53), 1500, 5000) * 0.04
+    return fondu((y + souffle) * 0.8 * (0.3 + 0.7 * vel), 0.03, duree, rel)
+
+
+def steel(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Steel drum : tôle frappée, harmoniques accordées (1, 2, 3), un peu métallique."""
+    n = ech(max(1.2, duree + 0.6))
+    t = temps(n)
+    y = np.sin(TAU * f * t) * np.exp(-t * 2.5) + 0.5 * np.sin(TAU * 2 * f * t + 0.4) * np.exp(-t * 4) + 0.25 * np.sin(TAU * 3.02 * f * t + 1) * np.exp(-t * 6)
+    y *= 1 + 0.08 * np.sin(TAU * 7 * t)
+    frappe = passe_bande(_bruit(n, int(f) + 55), 2000, 8000) * np.exp(-t * 400) * 0.2
+    return fondu((y + frappe) * vel, 0.002, n / SR - 0.3, 0.3)
+
+
+def violon(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Violon solo : archet, vibrato marqué, brillant."""
+    rel = 0.15
+    n = ech(duree + rel)
+    fr = vibrato(f, n, vitesse=5.8, cents=22, retard=0.15)
+    ph = np.cumsum(fr / SR)
+    y = scie(fr) * 0.7 + np.sin(TAU * ph) * 0.3
+    y = passe_bande(y, 250, 5500, 2)
+    y = y + 0.4 * passe_bande(y, 2500, 3500, 1)
+    archet = passe_bande(_bruit(n, int(f) + 57), 2000, 8000) * 0.02
+    return fondu((y + archet) * 0.7 * (0.35 + 0.65 * vel), 0.06, duree, rel)

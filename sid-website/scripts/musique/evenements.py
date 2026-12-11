@@ -9,6 +9,10 @@ import numpy as np
 
 from morceaux import Accord, Partition, maitrise, mixe, pc, verifie
 from synthe import (
+    sifflement,
+    hautbois,
+    steel,
+    saxo,
     balais,
     basse_douce,
     basse_mediator,
@@ -115,14 +119,14 @@ def roseraie() -> tuple[np.ndarray, float]:
             for i, note in enumerate(arp + arp[::-1]):
                 p.joue("harpe", pincee(mtof(note), 1.4 * b, p.vel(0.4), brillance=1.0, amorti=1.4, position=0.15), m, i * 0.5, pan=0.45 - 0.1 * i)
     for m, pos, d, note in ROSERAIE_THEME:
-        p.joue("flute", flute(mtof(note), d * b * 0.97, p.vel(0.7)), m, pos, pan=0.1)
+        p.joue("saxo", saxo(mtof(note), d * b * 0.97, p.vel(0.7)), m, pos, pan=0.1)
         if m >= 9:
             p.joue("cuivre", cuivre(mtof(note - 12), d * b * 0.95, p.vel(0.45)), m, pos, pan=-0.15)
     mix = mixe(
         p,
         {
             "rhodes": (0.45, 0.3, 0.15), "basse": (0.9, 0.1, 0.0), "balais": (1.2, 0.2, 0.0), "rim": (1.5, 0.3, 0.0),
-            "cordes": (0.35, 0.5, 0.0), "harpe": (0.55, 0.45, 0.1), "flute": (0.3, 0.4, 0.2), "cuivre": (0.3, 0.4, 0.0),
+            "cordes": (0.35, 0.5, 0.0), "harpe": (0.55, 0.45, 0.1), "saxo": (0.3, 0.4, 0.2), "cuivre": (0.3, 0.4, 0.0),
         },
         {"duree": 2.8, "sombre": 0.55, "predelai": 0.03, "echo": p.sec(0.75), "retour": 0.3},
     )
@@ -279,14 +283,14 @@ def farce() -> tuple[np.ndarray, float]:
     for m, pos, d, note in FARCE_THEME:
         p.joue("xylo", xylophone(mtof(note), d * b, p.vel(0.75)), m, pos, pan=-0.1)
         if m >= 9:
-            p.joue("flute", flute(mtof(note), d * b * 0.9, p.vel(0.55)), m, pos, pan=0.15)
+            p.joue("steel", steel(mtof(note), d * b * 0.9, p.vel(0.55)), m, pos, pan=0.15)
         if pos in (0.0, 2.0):
             p.joue("glock", glockenspiel(mtof(note + 12), d * b, p.vel(0.3)), m, pos, pan=0.3)
     mix = mixe(
         p,
         {
             "basse": (0.7, 0.1, 0.0), "ukulele": (0.8, 0.2, 0.0), "bois": (1.0, 0.2, 0.0), "gc": (0.45, 0.05, 0.0), "shaker": (0.8, 0.1, 0.0),
-            "bulles": (0.55, 0.5, 0.3), "sifflet": (0.35, 0.35, 0.0), "xylo": (0.62, 0.25, 0.1), "flute": (0.25, 0.35, 0.1), "glock": (0.2, 0.4, 0.0),
+            "bulles": (0.55, 0.5, 0.3), "sifflet": (0.35, 0.35, 0.0), "xylo": (0.62, 0.25, 0.1), "steel": (0.25, 0.35, 0.1), "glock": (0.2, 0.4, 0.0),
         },
         {"duree": 2.2, "sombre": 0.4, "echo": p.sec(0.75), "retour": 0.3},
     )
@@ -356,14 +360,14 @@ def cloches_de_paques() -> tuple[np.ndarray, float]:
     p.joue("triangle", triangle(0.45), 1, 0.0, pan=0.5)
     p.joue("triangle", triangle(0.45), 9, 0.0, pan=0.5)
     for m, pos, d, note in CLOCHES_THEME:
-        p.joue("flute", flute(mtof(note), d * b * 0.96, p.vel(0.7)), m, pos, pan=0.1)
+        p.joue("hautbois", hautbois(mtof(note), d * b * 0.96, p.vel(0.7)), m, pos, pan=0.1)
         if m >= 9 and pos in (0.0, 2.0):
             p.joue("glock", glockenspiel(mtof(note), d * b, p.vel(0.35)), m, pos, pan=-0.2)
     mix = mixe(
         p,
         {
             "harpe": (0.6, 0.35, 0.0), "pizz": (0.7, 0.15, 0.0), "cordes": (0.35, 0.45, 0.0), "shaker": (0.9, 0.1, 0.0), "oiseaux": (0.4, 0.5, 0.0),
-            "cloches": (0.5, 0.6, 0.0), "triangle": (0.5, 0.4, 0.0), "flute": (0.27, 0.35, 0.15), "glock": (0.35, 0.4, 0.0),
+            "cloches": (0.5, 0.6, 0.0), "triangle": (0.5, 0.4, 0.0), "hautbois": (0.27, 0.35, 0.15), "glock": (0.35, 0.4, 0.0),
         },
         {"duree": 2.6, "sombre": 0.4, "predelai": 0.03, "echo": p.sec(1.5), "retour": 0.25},
     )
@@ -442,12 +446,12 @@ def brin_de_muguet() -> tuple[np.ndarray, float]:
             if pos == 0:
                 p.joue("clochettes", glockenspiel(mtof(note + 12), d * b, p.vel(0.32)), m, pos, pan=-0.2)
         else:
-            p.joue("flute", flute(mtof(note), d * b * 0.96, p.vel(0.68)), m, pos, pan=0.1)
+            p.joue("sifflement", sifflement(mtof(note), d * b * 0.96, p.vel(0.68)), m, pos, pan=0.1)
     mix = mixe(
         p,
         {
             "guitare": (0.7, 0.3, 0.0), "basse": (0.55, 0.1, 0.0), "cordes": (0.3, 0.45, 0.0), "clochettes": (0.3, 0.5, 0.2),
-            "triangle": (0.4, 0.4, 0.0), "celesta": (0.6, 0.35, 0.15), "flute": (0.32, 0.35, 0.15),
+            "triangle": (0.4, 0.4, 0.0), "celesta": (0.6, 0.35, 0.15), "sifflement": (0.32, 0.35, 0.15),
         },
         {"duree": 2.5, "sombre": 0.45, "predelai": 0.03, "echo": p.sec(1.5), "retour": 0.25},
     )

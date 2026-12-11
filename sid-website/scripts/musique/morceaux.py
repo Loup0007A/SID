@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from synthe import (
+    trompette_sourdine,
     Table,
     balais,
     bruit_8bits,
@@ -130,10 +131,15 @@ def pc(*notes: int) -> set[int]:
 
 
 def mixe(p: Partition, reglages: dict[str, tuple[float, float, float]], rev: dict) -> np.ndarray:
-    """reglages : piste -> (gain, envoi réverb, envoi écho). Ajoute d'abord le contre-chant (harmonie.ornements)."""
-    from harmonie import ornements
+    """reglages : piste -> (gain, envoi réverb, envoi écho). Ajoute d'abord le
+    contre-chant (harmonie.ornements), puis donne au morceau son identité
+    (identite : basse, pièce, teinte, grain, largeur)."""
+    from harmonie import CONTEXTE, ornements
+    from identite import finit_mix, prepare_mix
 
     reglages = ornements(p, reglages)
+    contexte = dict(CONTEXTE)
+    reglages, rev = prepare_mix(p, reglages, rev, contexte)
     n = p.table.n
     sec = np.zeros((2, n))
     envoi_rev = np.zeros((2, n))
@@ -150,6 +156,8 @@ def mixe(p: Partition, reglages: dict[str, tuple[float, float, float]], rev: dic
         sec += e
         envoi_rev += e * 0.5
     sec += reverberation(envoi_rev, duree=rev.get("duree", 2.0), predelai=rev.get("predelai", 0.02), sombre=rev.get("sombre", 0.5))
+    sec = finit_mix(sec, p, contexte)
+    CONTEXTE.clear()
     return sec
 
 
@@ -594,7 +602,7 @@ def planque() -> tuple[np.ndarray, float]:
         for i in range(8):
             p.joue("hh", charleston(p.vel(0.32 if i % 2 == 0 else 0.2), graine=m * 19 + i), m, i * 0.5, pan=0.3, humain=0.01)
     for m, pos, d, note in PLANQUE_THEME:
-        p.joue("flute", flute(mtof(note), d * b * 0.95, p.vel(0.6)), m, pos, pan=0.15, humain=0.01)
+        p.joue("sourdine", trompette_sourdine(mtof(note), d * b * 0.95, p.vel(0.6)), m, pos, pan=0.15, humain=0.01)
 
     p.table.pistes["piano"] = trem_stereo(chorus(p.table.pistes["piano"], melange=0.4), vitesse=2.8, profondeur=0.3)
     mix = mixe(
@@ -605,7 +613,7 @@ def planque() -> tuple[np.ndarray, float]:
             "gc": (0.8, 0.02, 0.0),
             "cc": (0.82, 0.15, 0.0),
             "hh": (0.45, 0.05, 0.0),
-            "flute": (0.38, 0.35, 0.15),
+            "sourdine": (0.38, 0.35, 0.15),
         },
         {"duree": 1.8, "sombre": 0.6, "echo": p.sec(0.75), "retour": 0.3},
     )

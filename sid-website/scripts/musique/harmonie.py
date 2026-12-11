@@ -16,7 +16,9 @@ mélodies.
    (la basse la joue) enchaînés au plus près (chaque voix bouge le moins
    possible).
 4. Contre-chant sur les notes-guides (tierces et septièmes), avec retards
-   (la note de l'accord précédent tenue, puis résolue d'un degré vers le bas).
+   (la note de l'accord précédent tenue, puis résolue d'un degré vers le bas),
+   seulement dans les morceaux d'orchestre (Lot 119 : ailleurs, il rendait
+   les morceaux trop semblables).
 
 Toutes les substitutions gardent une quinte juste au-dessus de la basse :
 les lignes de basse des morceaux, qui jouent souvent la quinte, restent justes.
@@ -128,69 +130,69 @@ MODAL = frozenset({"emprunt", "susp", "napo"})
 
 STYLES: dict[str, Style] = {
     # Ambiances
-    "filature": Style("jazz", 0.5, JAZZ, contrechant=("vibraphone", 57, 72, 9, 11, 0.45)),
-    "planque": Style("jazz", 0.45, JAZZ, contrechant=("rhodes", 58, 72, 5, 11, 0.45)),
-    "bossa": Style("jazz", 0.45, JAZZ, contrechant=("flute_basse", 57, 72, 9, 11, 0.45)),
-    "brume": Style("modal", 0.35, MODAL, contrechant=("cordes", 57, 71, 5, 11, 0.4)),
+    "filature": Style("jazz", 0.5, JAZZ),
+    "planque": Style("jazz", 0.45, JAZZ),
+    "bossa": Style("jazz", 0.45, JAZZ),
+    "brume": Style("modal", 0.35, MODAL),
     # Tension
-    "infiltration": Style("sombre", 0.4, SOMBRE, gele={9}, contrechant=("cordes", 55, 69, 9, 11, 0.4)),
-    "neon": Style("pop", 0.35, POP, cliche=True, contrechant=("nappe", 57, 72, 9, 11, 0.4)),
-    "assaut": Style("sombre", 0.35, SOMBRE, gele={9}, contrechant=("cor", 55, 69, 5, 11, 0.5)),
-    "rebours": Style("sombre", 0.4, SOMBRE, contrechant=("cordes", 55, 69, 9, 11, 0.4)),
-    "chambre": Style("sombre", 0.4, SOMBRE, contrechant=("cor", 52, 67, 5, 11, 0.45)),
+    "infiltration": Style("sombre", 0.4, SOMBRE, gele={9}),
+    "neon": Style("pop", 0.35, POP, cliche=True),
+    "assaut": Style("classique", 0.35, SOMBRE, gele={9}),
+    "rebours": Style("simple", 0.4, SOMBRE),
+    "chambre": Style("sombre", 0.4, SOMBRE),
     "recap": Style("classique", 0.35, CLASSIQUE, contrechant=("cor", 55, 69, 9, 11, 0.45)),
-    "couvre-feu": Style("sombre", 0.35, SOMBRE, contrechant=("cordes", 55, 69, 9, 11, 0.4)),
-    "loi-martiale": Style("sombre", 0.35, SOMBRE, contrechant=("cordes", 62, 76, 5, 11, 0.4)),
+    "couvre-feu": Style("sombre", 0.35, SOMBRE),
+    "loi-martiale": Style("classique", 0.35, SOMBRE),
     # Jeux
-    "jeux": Style("simple", 0.3, POP, contrechant=("carre_doux", 60, 74, 9, 11, 0.4)),
+    "jeux": Style("simple", 0.3, POP),
     "poursuite": Style("simple", 0.2, frozenset({"secdom", "susp"})),
     # Noël
     "veillee": Style("classique", 0.35, CLASSIQUE, contrechant=("cordes", 57, 72, 17, 11, 0.4)),
-    "neige": Style("classique", 0.35, CLASSIQUE, contrechant=("cordes", 55, 69, 9, 11, 0.4)),
-    "traineau": Style("jazz", 0.45, JAZZ, contrechant=("clarinette", 58, 72, 9, 11, 0.45)),
+    "neige": Style("classique", 0.35, CLASSIQUE),
+    "traineau": Style("jazz", 0.45, JAZZ),
     "village": Style("classique", 0.4, CLASSIQUE, contrechant=("cor", 55, 69, 5, 11, 0.4)),
     # Saint-Valentin
-    "roseraie": Style("jazz", 0.5, JAZZ, contrechant=("cordes", 58, 72, 5, 11, 0.4)),
-    "lettre": Style("pop", 0.4, POP, contrechant=("clarinette", 55, 69, 9, 11, 0.45)),
-    "slow": Style("pop", 0.45, POP, contrechant=("vibraphone", 60, 74, 5, 11, 0.45)),
+    "roseraie": Style("jazz", 0.5, JAZZ),
+    "lettre": Style("pop", 0.4, POP),
+    "slow": Style("pop", 0.45, POP),
     # Grande Chasse
     "brasombre": Style("classique", 0.35, CLASSIQUE, gele={9, 17}, contrechant=("cordes", 55, 69, 9, 11, 0.4)),
-    "traque": Style("modal", 0.35, SOMBRE, contrechant=("cor", 54, 67, 9, 11, 0.45)),
-    "trompes": Style("classique", 0.35, CLASSIQUE, contrechant=("cordes", 62, 76, 9, 11, 0.4)),
+    "traque": Style("modal", 0.35, SOMBRE),
+    "trompes": Style("classique", 0.35, CLASSIQUE),
     # Poisson d'avril
-    "farce": Style("jazz", 0.4, JAZZ, contrechant=("clarinette", 55, 69, 9, 11, 0.45)),
-    "abysses": Style("modal", 0.4, MODAL, contrechant=("cordes", 58, 72, 5, 11, 0.4)),
-    "canular": Style("jazz", 0.45, JAZZ, contrechant=("clarinette", 55, 69, 5, 11, 0.4)),
+    "farce": Style("jazz", 0.4, JAZZ),
+    "abysses": Style("modal", 0.4, MODAL),
+    "canular": Style("jazz", 0.45, JAZZ),
     # Pâques
-    "cloches": Style("pop", 0.4, POP, contrechant=("clarinette", 57, 71, 9, 11, 0.4)),
-    "oeufs": Style("pop", 0.4, POP, contrechant=("cor", 55, 69, 9, 11, 0.4)),
+    "cloches": Style("pop", 0.4, POP),
+    "oeufs": Style("pop", 0.4, POP),
     "carillon": Style("classique", 0.35, CLASSIQUE, contrechant=("cordes", 55, 69, 5, 11, 0.4)),
     # 1er mai
-    "muguet": Style("folk", 0.4, POP, contrechant=("cordes", 57, 71, 9, 11, 0.4)),
-    "sous-bois": Style("modal", 0.35, MODAL, contrechant=("cor", 56, 70, 5, 11, 0.4)),
-    "pique-nique": Style("folk", 0.35, POP, contrechant=("accordeon", 57, 71, 9, 11, 0.4)),
+    "muguet": Style("folk", 0.4, POP),
+    "sous-bois": Style("modal", 0.35, MODAL),
+    "pique-nique": Style("folk", 0.35, POP),
     # Fête de la musique
-    "scene": Style("jazz", 0.4, JAZZ, contrechant=("orgue", 59, 72, 9, 11, 0.4)),
-    "minuit": Style("modal", 0.35, MODAL, contrechant=("rhodes", 60, 74, 9, 11, 0.45)),
+    "scene": Style("jazz", 0.4, JAZZ),
+    "minuit": Style("modal", 0.35, MODAL),
     "kiosque": Style("simple", 0.3, POP),
-    "guinguette": Style("jazz", 0.45, JAZZ, contrechant=("clarinette", 55, 69, 9, 11, 0.45)),
+    "guinguette": Style("jazz", 0.45, JAZZ),
     # 14 juillet
-    "defile": Style("classique", 0.35, CLASSIQUE, contrechant=("cor", 55, 69, 9, 11, 0.45)),
-    "pompiers": Style("pop", 0.35, POP, contrechant=("clarinette", 55, 69, 5, 11, 0.4)),
+    "defile": Style("classique", 0.35, CLASSIQUE),
+    "pompiers": Style("pop", 0.35, POP),
     "bouquet": Style("classique", 0.4, CLASSIQUE, contrechant=("cor", 55, 69, 5, 11, 0.45)),
     # Halloween
-    "manoir": Style("sombre", 0.35, SOMBRE, contrechant=("cordes", 55, 69, 17, 11, 0.4)),
-    "citrouilles": Style("jazz", 0.45, JAZZ, contrechant=("clarinette", 55, 69, 9, 11, 0.45)),
-    "cimetiere": Style("sombre", 0.4, SOMBRE, contrechant=("cordes", 55, 69, 3, 11, 0.4)),
-    "chauves-souris": Style("simple", 0.3, frozenset({"secdom", "napo"}), contrechant=("carre_doux", 64, 79, 9, 11, 0.4)),
+    "manoir": Style("sombre", 0.35, SOMBRE),
+    "citrouilles": Style("jazz", 0.45, JAZZ),
+    "cimetiere": Style("sombre", 0.4, SOMBRE),
+    "chauves-souris": Style("simple", 0.3, frozenset({"secdom", "napo"})),
     # 11 novembre
     "bleuets": Style("classique", 0.35, CLASSIQUE, gele={9, 10}, contrechant=("cordes", 57, 71, 5, 11, 0.4)),
     "lettres": Style("classique", 0.4, CLASSIQUE, contrechant=("cordes", 62, 76, 5, 11, 0.4)),
     "aube": Style("pop", 0.4, POP, contrechant=("clarinette", 57, 71, 5, 11, 0.4)),
     # Élection
     "proclamation": Style("classique", 0.35, CLASSIQUE, contrechant=("cor", 55, 69, 9, 11, 0.45)),
-    "campagne": Style("pop", 0.35, POP, contrechant=("cor", 57, 71, 9, 11, 0.4)),
-    "depouillement": Style("sombre", 0.4, SOMBRE, contrechant=("cordes", 55, 69, 9, 11, 0.4)),
+    "campagne": Style("pop", 0.35, POP),
+    "depouillement": Style("sombre", 0.4, SOMBRE),
 }
 
 # ---------------------------------------------------------------------------
@@ -523,7 +525,6 @@ def ornements(p, reglages: dict) -> dict:
     b = p.sec(1)
     for m, pos, d, n in contrechant(A, notes, tpm, bas, haut, depuis):
         p.joue("contrechant", instr(440.0 * 2 ** ((n - 69) / 12), d * b * 0.97, p.vel(vel, 0.04)), m, pos, pan=-0.3, humain=0.003)
-    CONTEXTE.clear()
     # Niveau : `ecart_db` sous la partie la plus forte du morceau, mesuré là où le contre-chant joue.
     c = p.table.pistes.get("contrechant")
     if c is None:
