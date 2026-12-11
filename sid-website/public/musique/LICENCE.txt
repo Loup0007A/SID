@@ -2,7 +2,12 @@ Musiques du S.I.D. : Filature, Planque, Bossa du quai, Brume, Veillée,
 Boîte à neige, Salle de jeux, Poursuite, Déclassifié, Infiltration, Néon,
 Compte à rebours, Dernier assaut, Chambre forte, Roseraie, Brasombre,
 Farce sous-marine, Les cloches reviennent, Brin de muguet, Scène ouverte,
-Défilé, Bal du manoir, Bleuets, Proclamation.
+Défilé, Bal du manoir, Bleuets, Proclamation, Lettre d'amour, Slow du bal,
+Traque, Retour de chasse, Abysses, Canular, Chasse aux œufs, Carillon de
+printemps, Sous-bois, Pique-nique, Électro de minuit, Rock du kiosque,
+Guinguette, Bal des pompiers, Bouquet final, Citrouilles, Cimetière,
+Chauves-souris, Lettres du front, Aube de la paix, Traîneau, Village sous la
+neige, Campagne électorale, Dépouillement, Couvre-feu, Loi martiale.
 
 Compositions originales écrites pour le S.I.D. et rendues par le
 synthétiseur de scripts/musique (aucun échantillon ni enregistrement tiers).

@@ -21,6 +21,7 @@ import numpy as np
 from scipy.io import wavfile
 
 from evenements import EVENEMENTS
+from evenements2 import EVENEMENTS2
 from morceaux import MORCEAUX
 from synthe import SR
 
@@ -46,7 +47,7 @@ def main() -> None:
         apercu = Path(sys.argv[sys.argv.index("--apercu") + 1])
         args = [a for a in args if Path(a) != apercu]
     SORTIE.mkdir(parents=True, exist_ok=True)
-    for cle, (titre, fabrique) in {**MORCEAUX, **EVENEMENTS}.items():
+    for cle, (titre, fabrique) in {**MORCEAUX, **EVENEMENTS, **EVENEMENTS2}.items():
         if args and cle not in args:
             continue
         st, boucle = fabrique()

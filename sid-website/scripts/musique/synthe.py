@@ -876,3 +876,76 @@ def feu_artifice(vel: float = 0.5, graine: int = 31) -> np.ndarray:
             st[0, i : i + 400] += c * cote
             st[1, i : i + 400] += c * (1 - cote)
     return st * vel
+
+
+# ---------------------------------------------------------------------------
+# Instruments ajoutés au Lot 117 (plus de musiques par événement).
+# ---------------------------------------------------------------------------
+
+
+def accordeon(f: float, duree: float, vel: float = 0.6, musette: float = 9.0) -> np.ndarray:
+    """Accordéon : deux anches désaccordées (musette), souffle du soufflet."""
+    rel = 0.08
+    n = ech(duree + rel)
+    t = temps(n)
+    y = np.zeros(n)
+    for c in (-musette, 0.0, musette):
+        fr = np.full(n, f * 2 ** (c / 1200))
+        y += pulsation(fr, 0.32, depart=abs(c) / 40)
+    y = passe_bas(y / 3, min(3200, f * 9), 2)
+    souffle = 1 + 0.05 * np.sin(TAU * 4.5 * t)
+    return fondu(y * souffle * vel, 0.03, duree, rel)
+
+
+def clarinette(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Clarinette : harmoniques impaires, son boisé."""
+    rel = 0.1
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = vibrato(f, n, vitesse=5.0, cents=6, retard=0.4)
+    ph = np.cumsum(fr / SR)
+    y = np.zeros(n)
+    for k, a in ((1, 1.0), (3, 0.45), (5, 0.22), (7, 0.1), (2, 0.06), (9, 0.05)):
+        if f * k < 12000:
+            y += a * np.sin(TAU * k * ph + 0.3 * k)
+    souffle = passe_bande(_bruit(n, int(f) + 33), f, min(f * 8, 12000)) * 0.03
+    y = (y + souffle) * (0.9 + 0.1 * np.exp(-t * 8))
+    return fondu(y * 0.6 * (0.35 + 0.65 * vel), 0.04, duree, rel)
+
+
+def guitare_satur(f: float, duree: float, vel: float = 0.7, quinte: bool = True) -> np.ndarray:
+    """Guitare saturée : accord de puissance (fondamentale, quinte, octave)."""
+    rel = 0.1
+    n = ech(duree + rel)
+    t = temps(n)
+    y = scie(np.full(n, f)) + (0.8 * scie(np.full(n, f * 1.4983), 0.3) if quinte else 0) + 0.5 * scie(np.full(n, f * 2.003), 0.6)
+    y = passe_bas(y, 4200, 2) * (0.6 + 0.4 * np.exp(-t * 3))
+    y = np.tanh(5 * y) * 0.5
+    y = passe_bas(y, 3600, 2)
+    return fondu(y * vel, 0.004, duree, rel)
+
+
+def vent(duree: float, vel: float = 0.4, graine: int = 34) -> np.ndarray:
+    """Vent qui souffle par rafales. Rend (2, n)."""
+    n = ech(duree)
+    t = temps(n)
+    st = np.zeros((2, n))
+    for c in range(2):
+        x = _bruit(n, graine + c)
+        bas = passe_bande(x, 250, 700)
+        haut = passe_bande(x, 700, 1800)
+        rafale = 0.5 + 0.5 * np.sin(TAU * (0.11 + 0.03 * c) * t + c) * np.sin(TAU * 0.047 * t + 1)
+        st[c] = bas * (0.6 + 0.4 * rafale) + haut * rafale * 0.5
+    return st * vel
+
+
+def sirene(duree: float, vel: float = 0.3) -> np.ndarray:
+    """Sirène lointaine qui monte et descend."""
+    n = ech(duree)
+    t = temps(n)
+    x = 0.5 - 0.5 * np.cos(TAU * t / duree)
+    fr = 330 + 330 * x
+    ph = np.cumsum(fr) / SR
+    y = np.sin(TAU * ph) + 0.3 * np.sin(TAU * 2 * ph) + 0.15 * np.sin(TAU * 3 * ph)
+    y = passe_bas(y, 1800, 2)
+    return fondu(y * vel, 0.4, duree - 0.6, 0.6)

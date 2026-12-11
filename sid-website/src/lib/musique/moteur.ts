@@ -1,6 +1,6 @@
 "use client";
 
-import { CLES_LIEUX, LIEUX, MORCEAUX, MUSIQUE_EVENEMENT, estEvenement, estMorceau, estPerso, estPiste, type Evenement, type Lieu, type LieuChoix, type Piste } from "./pistes";
+import { CLES_LIEUX, LIEUX, MORCEAUX, MUSIQUES_EVENEMENT, estEvenement, estMorceau, estPerso, estPiste, type Evenement, type Lieu, type LieuChoix, type Piste } from "./pistes";
 import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from "./perso";
 
 /**
@@ -9,8 +9,8 @@ import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from
  *   secondes, sa queue recouvre le début de la reprise ;
  * - trois façons de choisir : selon l'endroit (un morceau par endroit),
  *   toujours le même, ou une sélection jouée à la suite ou au hasard ;
- * - pendant un événement, son morceau passe avant (sauf mini-jeux et récap),
- *   tant que le membre le veut (`fetes`) ;
+ * - pendant un événement, ses morceaux passent avant (sauf mini-jeux et
+ *   récap), à la suite ou un seul imposé, tant que le membre le veut (`fetes`) ;
  * - les morceaux du membre (fichiers de son appareil) se choisissent comme
  *   les autres et ne quittent pas le navigateur ;
  * - fondu enchaîné entre deux morceaux, chacun reprend là où on l'avait
@@ -31,8 +31,8 @@ export type PrefsMusique = {
   fetes: boolean;
   mode: Mode;
   lieux: Record<LieuChoix, Piste>;
-  /** Morceau choisi pour un événement (sinon le sien). */
-  evenements: Partial<Record<Evenement, Piste>>;
+  /** Morceau imposé pour un événement ; absent ou « tous » : ses morceaux à la suite. */
+  evenements: Partial<Record<Evenement, Piste | "tous">>;
   unique: Piste;
   liste: Piste[];
   hasard: boolean;
@@ -50,6 +50,8 @@ export type EtatMusique = {
   lieu: Lieu | null;
   /** Événement affiché sur le site (même si sa musique ne passe pas). */
   evenement: Evenement | null;
+  /** Plusieurs morceaux s'enchaînent ici (sélection, ou événement « tous ») : « suivant » a un sens. */
+  rotation: boolean;
   /** Extrait écouté depuis les réglages. */
   essai: Piste | null;
   /** Les fichiers du membre sur cet appareil. */
@@ -96,10 +98,10 @@ function lirePrefs(): PrefsMusique {
       const k = brut.lieux?.[l];
       if (estPiste(k)) p.lieux[l] = k;
     }
-    for (const [e, k] of Object.entries(brut.evenements ?? {})) if (estEvenement(e) && estPiste(k)) p.evenements[e] = k;
+    for (const [e, k] of Object.entries(brut.evenements ?? {})) if (estEvenement(e) && (estPiste(k) || k === "tous")) p.evenements[e] = k;
     // Lots 113-115 : le morceau « des fêtes » choisi devient celui de Noël.
     const fetes = brut.lieux?.fetes;
-    if (estPiste(fetes) && fetes !== MUSIQUE_EVENEMENT.noel && !p.evenements.noel) p.evenements.noel = fetes;
+    if (estPiste(fetes) && fetes !== MUSIQUES_EVENEMENT.noel[0] && !p.evenements.noel) p.evenements.noel = fetes;
     // Lot 113 : « morceau » imposé devient le mode « toujours le même ».
     if (estMorceau(brut.morceau) && !brut.mode) {
       p.mode = "un";
@@ -156,24 +158,35 @@ const introuvables = new Set<Piste>();
 const sourdines = new Map<string, number>();
 const abonnes = new Set<() => void>();
 
-/** Place dans la sélection, gardée le temps de la visite (rechargements compris). */
-let rang = (() => {
+/**
+ * Place dans chaque suite de morceaux (« liste » : la sélection ; « ev:<clé> » :
+ * un événement), gardée le temps de la visite (rechargements compris).
+ * Un événement commence au hasard, pour ne pas toujours ouvrir sur le même.
+ */
+const rangs: Record<string, number> = (() => {
   try {
-    return Number(sessionStorage.getItem("sid-musique-rang")) || 0;
+    const brut = sessionStorage.getItem("sid-musique-rang");
+    const v = JSON.parse(brut ?? "{}") as unknown;
+    if (typeof v === "number") return { liste: v };
+    return v && typeof v === "object" ? (v as Record<string, number>) : {};
   } catch {
-    return 0;
+    return {};
   }
 })();
-function retenirRang(r: number) {
-  rang = r;
+function rangDe(cle: string): number {
+  if (typeof rangs[cle] !== "number") retenirRang(cle, cle === "liste" ? 0 : Math.floor(Math.random() * 1000));
+  return rangs[cle];
+}
+function retenirRang(cle: string, r: number) {
+  rangs[cle] = r;
   try {
-    sessionStorage.setItem("sid-musique-rang", String(r));
+    sessionStorage.setItem("sid-musique-rang", JSON.stringify(rangs));
   } catch {
     /* stockage indisponible */
   }
 }
 
-let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, evenement: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
+let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, evenement: null, rotation: false, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
 let prefsLues = false;
 
 function publier(patch: Partial<EtatMusique>) {
@@ -213,7 +226,7 @@ export function etatMusique(): EtatMusique {
   return etat;
 }
 
-const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, evenement: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
+const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, evenement: null, rotation: false, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
 export const etatServeur = () => ETAT_SERVEUR;
 
 /** Volume perçu : courbe quadratique, plafonnée pour rester une musique de fond. */
@@ -228,10 +241,23 @@ function selection(p: PrefsMusique): Piste[] {
   return l.length ? l : [jouable(p.lieux.central) ? p.lieux.central : LIEUX.central.defaut];
 }
 
-/** Le morceau d'un événement : celui choisi par le membre, sinon le sien. */
-export function morceauEvenement(p: PrefsMusique, e: Evenement): Piste {
+/** Le choix pour un événement : un morceau imposé, ou « tous » (ses morceaux à la suite). */
+export function choixEvenement(p: PrefsMusique, e: Evenement): Piste | "tous" {
   const k = p.evenements[e];
-  return k && jouable(k) ? k : MUSIQUE_EVENEMENT[e];
+  return !k || k === "tous" || !jouable(k) ? "tous" : k;
+}
+
+type Suite = { cle: string; liste: Piste[]; tours: number; hasard: boolean };
+
+/** La suite de morceaux qui s'enchaînent ici, s'il y en a une. */
+function suite(p: PrefsMusique): Suite | null {
+  if (essai || !lieuCourant) return null;
+  if (lieuCourant === "fetes") {
+    if (!evenementCourant || choixEvenement(p, evenementCourant) !== "tous") return null;
+    const liste = MUSIQUES_EVENEMENT[evenementCourant].filter(jouable);
+    return liste.length ? { cle: `ev:${evenementCourant}`, liste, tours: 2, hasard: false } : null;
+  }
+  return p.mode === "liste" ? { cle: "liste", liste: selection(p), tours: p.tours, hasard: p.hasard } : null;
 }
 
 /** Le morceau à jouer maintenant. */
@@ -239,14 +265,16 @@ function cible(): Piste | null {
   if (essai) return essai;
   if (!lieuCourant) return null;
   const p = prefs();
+  const s = suite(p);
+  if (s) return s.liste[rangDe(s.cle) % s.liste.length];
   // Événement en priorité, quelle que soit la façon de choisir.
-  if (lieuCourant === "fetes") return evenementCourant ? morceauEvenement(p, evenementCourant) : p.lieux.central;
+  if (lieuCourant === "fetes") {
+    if (!evenementCourant) return p.lieux.central;
+    const k = choixEvenement(p, evenementCourant);
+    return k === "tous" ? MUSIQUES_EVENEMENT[evenementCourant][0] : k;
+  }
   const repli = LIEUX[lieuCourant].defaut;
   if (p.mode === "un") return jouable(p.unique) ? p.unique : repli;
-  if (p.mode === "liste") {
-    const l = selection(p);
-    return l[rang % l.length];
-  }
   const k = p.lieux[lieuCourant];
   return jouable(k) ? k : repli;
 }
@@ -343,7 +371,8 @@ function planifier() {
   const p = prefs();
   while (l.prochain < ctx.currentTime + AVANCE) {
     // Sélection : après le nombre de tours voulu (une fois pour un fichier du membre), on enchaîne.
-    if (!essai && p.mode === "liste" && selection(p).length > 1 && l.tours >= (estMorceau(l.cle) ? p.tours : 1)) {
+    const sp = suite(p);
+    if (sp && sp.liste.length > 1 && l.tours >= (estMorceau(l.cle) ? sp.tours : 1)) {
       if (!l.fini) {
         l.fini = true;
         const reste = Math.max(0, l.prochain - ctx.currentTime - 0.6);
@@ -460,7 +489,7 @@ function toutArreter() {
 /** Rejoue le bon morceau après un changement (page, réglage, extrait). */
 function appliquer(depuisDebut = false) {
   const cle = cible();
-  publier({ piste: cle, lieu: lieuCourant, evenement: evenementCourant, essai });
+  publier({ piste: cle, lieu: lieuCourant, evenement: evenementCourant, essai, rotation: (suite(prefs())?.liste.length ?? 0) > 1 });
   if (!sonore()) return;
   if (!cle) return toutArreter();
   const c = contexte();
@@ -500,12 +529,12 @@ export function reglerMusique(patch: Partial<Omit<PrefsMusique, "active">>) {
   const p = { ...avant, ...patch, choisi: true };
   if (patch.lieux) p.lieux = { ...avant.lieux, ...patch.lieux };
   if (patch.evenements) p.evenements = { ...avant.evenements, ...patch.evenements };
-  for (const k of [...Object.values(patch.lieux ?? {}), ...Object.values(patch.evenements ?? {}), patch.unique, ...(patch.liste ?? [])]) if (k) introuvables.delete(k);
+  for (const k of [...Object.values(patch.lieux ?? {}), ...Object.values(patch.evenements ?? {}), patch.unique, ...(patch.liste ?? [])]) if (estPiste(k)) introuvables.delete(k);
   ecrirePrefs(p);
   publier({ prefs: p });
   if (patch.volume !== undefined && ctx && maitre && !document.hidden) maitre.gain.setTargetAtTime(gainVolume(p.volume), ctx.currentTime, 0.05);
   if (patch.mode || patch.lieux || patch.evenements || patch.unique || patch.liste) {
-    if (patch.liste || patch.mode) retenirRang(Math.max(0, selection(p).indexOf(lecture?.cle ?? "filature")));
+    if (patch.liste || patch.mode) retenirRang("liste", Math.max(0, selection(p).indexOf(lecture?.cle ?? "filature")));
     appliquer();
   }
 }
@@ -515,16 +544,17 @@ export function refuserMusique() {
   reglerMusique({});
 }
 
-/** Sélection : passe au morceau suivant (au hasard si demandé). */
+/** Passe au morceau suivant de la suite en cours (sélection ou événement). */
 export function suivant() {
-  const p = prefs();
-  const l = selection(p);
-  if (p.mode !== "liste" || l.length < 2) return;
-  if (p.hasard) {
+  const s = suite(prefs());
+  if (!s || s.liste.length < 2) return;
+  const n = s.liste.length;
+  const rang = rangDe(s.cle);
+  if (s.hasard) {
     let r = rang;
-    while (r % l.length === rang % l.length) r = Math.floor(Math.random() * l.length);
-    retenirRang(r);
-  } else retenirRang((rang + 1) % l.length);
+    while (r % n === rang % n) r = Math.floor(Math.random() * n);
+    retenirRang(s.cle, r);
+  } else retenirRang(s.cle, (rang + 1) % n);
   appliquer(true);
 }
 

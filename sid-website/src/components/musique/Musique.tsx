@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import Link from "@/components/Lien";
 import { SidIcon } from "@/components/icons/SidIcon";
-import { abonner, activerMusique, choisirLieu, etatMusique, etatServeur, infosPiste, morceauEvenement, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
+import { abonner, activerMusique, choisirLieu, choixEvenement, etatMusique, etatServeur, infosPiste, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
 import type { Perso } from "@/lib/musique/perso";
-import { CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, ORDRE_GENRES, estEvenement, lieuPour, nomEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
+import { CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, MUSIQUES_EVENEMENT, ORDRE_EVENEMENTS, ORDRE_GENRES, estEvenement, lieuPour, nomEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
 
 /** État du lecteur, pour l'interface. */
 export function useMusique() {
@@ -57,17 +57,28 @@ export const MODES: { v: Mode; titre: string; aide: string }[] = [
   { v: "liste", titre: "Ma sélection", aide: "Tes morceaux préférés, l'un après l'autre." },
 ];
 
-/** Les choix d'une liste déroulante : morceaux du site par genre, puis ceux du membre. */
-export function OptionsPistes({ persos, avecStyle = false }: { persos: Perso[]; avecStyle?: boolean }) {
+/**
+ * Les choix d'une liste déroulante : morceaux du site par genre (ceux des
+ * événements rangés par événement), puis ceux du membre. `tous` : un premier
+ * choix « tous ses morceaux » (pour un événement).
+ */
+export function OptionsPistes({ persos, avecStyle = false, tous }: { persos: Perso[]; avecStyle?: boolean; tous?: string }) {
+  const option = (k: (typeof CLES_MORCEAUX)[number]) => (
+    <option key={k} value={k}>
+      {avecStyle ? `${MORCEAUX[k].titre} — ${MORCEAUX[k].style}` : MORCEAUX[k].titre}
+    </option>
+  );
   return (
     <>
-      {ORDRE_GENRES.map((g) => (
+      {tous && <option value="tous">{tous}</option>}
+      {ORDRE_GENRES.filter((g) => g !== "fetes").map((g) => (
         <optgroup key={g} label={GENRES[g]}>
-          {CLES_MORCEAUX.filter((k) => MORCEAUX[k].genre === g).map((k) => (
-            <option key={k} value={k}>
-              {avecStyle ? `${MORCEAUX[k].titre} — ${MORCEAUX[k].style}` : MORCEAUX[k].titre}
-            </option>
-          ))}
+          {CLES_MORCEAUX.filter((k) => MORCEAUX[k].genre === g).map(option)}
+        </optgroup>
+      ))}
+      {ORDRE_EVENEMENTS.map((ev) => (
+        <optgroup key={ev} label={nomEvenement(ev)}>
+          {MUSIQUES_EVENEMENT[ev].filter((k) => MORCEAUX[k].genre === "fetes").map(option)}
         </optgroup>
       ))}
       {persos.length > 0 && (
@@ -190,15 +201,11 @@ export function MusiqueBouton() {
           {fete ? (
             <label className="mt-2 block">
               <span className="font-body text-xs font-semibold text-ink/80">Pendant l&apos;événement ({nomEvenement(fete)})</span>
-              <select className="musique-choix mt-1 w-full" value={morceauEvenement(prefs, fete)} onChange={(ev) => reglerMusique({ evenements: { [fete]: ev.target.value as Piste } })}>
-                <OptionsPistes persos={e.persos} avecStyle />
+              <select className="musique-choix mt-1 w-full" value={choixEvenement(prefs, fete)} onChange={(ev) => reglerMusique({ evenements: { [fete]: ev.target.value as Piste | "tous" } })}>
+                <OptionsPistes persos={e.persos} avecStyle tous={`Ses ${MUSIQUES_EVENEMENT[fete].length} morceaux, à la suite`} />
               </select>
             </label>
-          ) : prefs.mode === "liste" ? (
-            <button type="button" onClick={suivant} disabled={!allume || prefs.liste.length < 2} className="musique-action mt-2 w-full">
-              Morceau suivant
-            </button>
-          ) : (
+          ) : prefs.mode === "liste" ? null : (
             <label className="mt-2 block">
               <span className="font-body text-xs font-semibold text-ink/80">{prefs.mode === "un" ? "Partout" : `Ici (${LIEUX[ici].nom})`}</span>
               <select
@@ -213,6 +220,11 @@ export function MusiqueBouton() {
                 <OptionsPistes persos={e.persos} avecStyle />
               </select>
             </label>
+          )}
+          {e.rotation && (
+            <button type="button" onClick={suivant} disabled={!allume} className="musique-action mt-2 w-full">
+              Morceau suivant
+            </button>
           )}
 
           <label className="mt-3 flex items-center gap-3">

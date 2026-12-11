@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { MODES, OptionsPistes, useMusique } from "@/components/musique/Musique";
-import { activerMusique, ajouterFichiers, ecouter, effacerFichier, infosPiste, morceauEvenement, reglerMusique, type Mode } from "@/lib/musique/moteur";
+import { activerMusique, ajouterFichiers, choixEvenement, ecouter, effacerFichier, infosPiste, reglerMusique, type Mode } from "@/lib/musique/moteur";
 import { MAX_PERSO } from "@/lib/musique/perso";
-import { CLES_LIEUX, CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, ORDRE_EVENEMENTS, ORDRE_GENRES, estMorceau, nomEvenement, periodeEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
+import { CLES_LIEUX, CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, MUSIQUES_EVENEMENT, ORDRE_EVENEMENTS, ORDRE_GENRES, estMorceau, nomEvenement, periodeEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
 import { Choices, SettingCard, Toggle } from "./ui";
 
 const duree = (s: number) => (s < 59.5 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`);
 const poids = (o: number) => `${(o / 1048576).toFixed(o < 10485760 ? 1 : 0).replace(".", ",")} Mo`;
 const FORMATS = "audio/*,.mp3,.ogg,.oga,.opus,.m4a,.aac,.wav,.flac,.webm";
 
-/** Réglages → Son (Lots 113-116) : la musique du site, gardée sur cet appareil. */
+/** Réglages → Son (Lots 113-117) : la musique du site, gardée sur cet appareil. */
 export function SonSettings() {
   const { prefs, piste, essai, persos, evenement, joue, attente, chargement, erreur } = useMusique();
   const evenements: Evenement[] = evenement === "election_force" ? [...ORDRE_EVENEMENTS, "election_force"] : ORDRE_EVENEMENTS;
@@ -55,17 +55,16 @@ export function SonSettings() {
   }
 
   /** Une ligne de la liste : texte, Écouter, puis Choisir ou la case de la sélection. */
-  function ligne(cle: Piste, titre: string, aide: string, fin?: ReactNode, badge?: string) {
+  const ligneMorceau = (k: (typeof CLES_MORCEAUX)[number]) => ligne(k, MORCEAUX[k].titre, `${MORCEAUX[k].style} · boucle de ${duree(MORCEAUX[k].boucle)}`);
+
+  function ligne(cle: Piste, titre: string, aide: string, fin?: ReactNode) {
     const enEcoute = essai === cle;
     const choisi = prefs.mode === "un" ? prefs.unique === cle : prefs.mode === "liste" ? dansListe(cle) : CLES_LIEUX.some((l) => prefs.lieux[l] === cle);
     const ou = prefs.mode === "page" && choisi ? ` · ${CLES_LIEUX.filter((l) => prefs.lieux[l] === cle).map((l) => LIEUX[l].nom).join(", ")}` : "";
     return (
       <li key={cle} className={clsx("son-morceau", choisi && "is-on", piste === cle && joue && "is-joue")}>
         <span className="son-morceau-texte">
-          <span className="reglage-ligne-titre break-words">
-            {titre}
-            {badge && <span className="son-badge">{badge}</span>}
-          </span>
+          <span className="reglage-ligne-titre break-words">{titre}</span>
           <span className="reglage-ligne-aide">
             {aide}
             {ou}
@@ -152,12 +151,12 @@ export function SonSettings() {
         )}
       </SettingCard>
 
-      <SettingCard icon="firework" title="Événements" intro="Chaque événement du site a son morceau. Tous restent au choix toute l'année, dans les listes et ci-dessous.">
+      <SettingCard icon="firework" title="Événements" intro="Chaque événement du site a trois ou quatre morceaux, joués à la suite pendant qu'il est affiché. Tous restent au choix toute l'année, dans les listes et ci-dessous.">
         <Toggle
           checked={prefs.fetes}
           onChange={(v) => reglerMusique({ fetes: v })}
           label="Musique de l'événement en priorité"
-          hint={`Pendant un événement, son morceau passe partout sauf dans les mini-jeux et le récap, quelle que soit la façon de choisir.${evenement ? ` En ce moment : ${nomEvenement(evenement)}.` : ""}`}
+          hint={`Pendant un événement, ses morceaux passent partout sauf dans les mini-jeux et le récap, quelle que soit la façon de choisir.${evenement ? ` En ce moment : ${nomEvenement(evenement)}.` : ""}`}
         />
         <div className="space-y-2">
           {evenements.map((ev) => (
@@ -169,8 +168,8 @@ export function SonSettings() {
                 </span>
                 <span className="reglage-ligne-aide">{periodeEvenement(ev)}</span>
               </span>
-              <select className="son-choix" value={morceauEvenement(prefs, ev)} onChange={(e) => reglerMusique({ evenements: { [ev]: e.target.value as Piste } })} aria-label={`Morceau : ${nomEvenement(ev)}`}>
-                <OptionsPistes persos={persos} />
+              <select className="son-choix" value={choixEvenement(prefs, ev)} onChange={(e) => reglerMusique({ evenements: { [ev]: e.target.value as Piste | "tous" } })} aria-label={`Morceau : ${nomEvenement(ev)}`}>
+                <OptionsPistes persos={persos} tous={`Ses ${MUSIQUES_EVENEMENT[ev].length} morceaux`} />
               </select>
             </label>
           ))}
@@ -178,14 +177,30 @@ export function SonSettings() {
       </SettingCard>
 
       <SettingCard icon="film" title="Les morceaux" intro="Écoute un extrait, même la musique coupée. Compositions originales du S.I.D., libres de droits (domaine public, CC0) ; les sources sont dans le dépôt, dossier scripts/musique.">
-        {ORDRE_GENRES.map((g) => (
+        {ORDRE_GENRES.filter((g) => g !== "fetes").map((g) => (
           <section key={g} aria-label={GENRES[g]}>
             <h3 className="son-genre">{GENRES[g]}</h3>
-            <ul className="space-y-2">
-              {CLES_MORCEAUX.filter((k) => MORCEAUX[k].genre === g).map((k) => ligne(k, MORCEAUX[k].titre, `${MORCEAUX[k].style} · boucle de ${duree(MORCEAUX[k].boucle)}`, undefined, MORCEAUX[k].evenement))}
-            </ul>
+            <ul className="space-y-2">{CLES_MORCEAUX.filter((k) => MORCEAUX[k].genre === g).map(ligneMorceau)}</ul>
           </section>
         ))}
+        <section aria-label={GENRES.fetes}>
+          <h3 className="son-genre">{GENRES.fetes}</h3>
+          <div className="space-y-2">
+            {ORDRE_EVENEMENTS.map((ev) => {
+              const cles = MUSIQUES_EVENEMENT[ev].filter((k) => MORCEAUX[k].genre === "fetes");
+              return (
+                <details key={ev} className="son-groupe" open={ev === evenement || cles.includes(piste as (typeof cles)[number])}>
+                  <summary>
+                    {nomEvenement(ev)}
+                    <span className="reglage-ligne-aide"> · {cles.length} morceaux</span>
+                    {ev === evenement && <span className="son-badge">En ce moment</span>}
+                  </summary>
+                  <ul className="mt-2 space-y-2">{cles.map(ligneMorceau)}</ul>
+                </details>
+              );
+            })}
+          </div>
+        </section>
       </SettingCard>
 
       <SettingCard icon="backpack" title="Tes morceaux" intro="Ajoute des fichiers audio de ton appareil. Ils restent dans ce navigateur : rien n'est envoyé au site, personne d'autre ne les entend.">

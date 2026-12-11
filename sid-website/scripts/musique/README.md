@@ -1,6 +1,6 @@
 # Musiques du S.I.D.
 
-Vingt-quatre boucles originales, écrites note par note et calculées ici (aucun échantillon) :
+Cinquante boucles originales, écrites note par note et calculées ici (aucun échantillon) :
 
 | Morceau | Clé | Style |
 | --- | --- | --- |
@@ -34,7 +34,24 @@ Un morceau par événement (`evenements.py`, Lot 116) :
 | 11 novembre | Bleuets | `bleuets` | recueilli, fa mineur, 66 bpm |
 | Élection | Proclamation | `proclamation` | apparat, ré majeur, 92 bpm |
 
-Noël garde Veillée ; l'élection prise par la force joue Dernier assaut.
+Puis deux ou trois de plus par événement (`evenements2.py`, Lot 117), pour trois ou quatre chacun :
+
+| Événement | Morceaux |
+| --- | --- |
+| Saint-Valentin | Lettre d'amour (`lettre`, valse musette), Slow du bal (`slow`, doo-wop) |
+| Grande Chasse | Traque (`traque`), Retour de chasse (`trompes`, trompes en 6/8) |
+| Poisson d'avril | Abysses (`abysses`), Canular (`canular`, ragtime) |
+| Pâques | Chasse aux œufs (`oeufs`), Carillon de printemps (`carillon`) |
+| 1er mai | Sous-bois (`sous-bois`), Pique-nique (`pique-nique`, folk) |
+| Fête de la musique | Électro de minuit (`minuit`, house), Rock du kiosque (`kiosque`), Guinguette (`guinguette`, swing manouche) |
+| 14 juillet | Bal des pompiers (`pompiers`, polka), Bouquet final (`bouquet`) |
+| Halloween | Citrouilles (`citrouilles`, swing), Cimetière (`cimetiere`), Chauves-souris (`chauves-souris`, 8 bits) |
+| 11 novembre | Lettres du front (`lettres`), Aube de la paix (`aube`) |
+| Noël | Veillée, Boîte à neige, Traîneau (`traineau`, big band), Village sous la neige (`village`) |
+| Élection | Campagne électorale (`campagne`), Dépouillement (`depouillement`) |
+| Élection par la force | Dernier assaut, Couvre-feu (`couvre-feu`), Loi martiale (`loi-martiale`) |
+
+Ces mélodies sont écrites par motifs (`ecriture.py`) : un motif par mesure, posé sur une note de l'accord.
 
 Domaine public (CC0), voir `public/musique/LICENCE.txt`.
 
@@ -48,8 +65,8 @@ python3 rendre.py veillee              # un seul
 python3 rendre.py --apercu /tmp/ecoute # écrit aussi deux tours enchaînés, comme sur le site
 ```
 
-- `synthe.py` : instruments (piano électrique, vibraphone, célesta, cordes pincées, cuivres, chœur, supersaw, cor, xylophone, clavecin, orgue à tuyaux, thérémine, cloches, 8 bits, batterie, montées et impacts…), effets, mastering.
-- `morceaux.py` et `evenements.py` : les partitions. `verifie()` signale une note longue ou sur un temps fort qui sort de l'accord.
+- `synthe.py` : instruments (piano électrique, vibraphone, célesta, cordes pincées, cuivres, chœur, supersaw, cor, xylophone, clavecin, orgue à tuyaux, thérémine, cloches, accordéon, clarinette, guitare saturée, 8 bits, batterie, montées et impacts…), effets, mastering.
+- `morceaux.py`, `evenements.py` et `evenements2.py` : les partitions ; `ecriture.py` : mélodies par motifs et rythmes en grilles. `verifie()` signale une note longue ou sur un temps fort qui sort de l'accord.
 - Après une modification, augmenter `VERSION` dans `rendre.py` et les noms de fichiers dans `src/lib/musique/pistes.ts` (les fichiers sont gardés un an en cache).
 
 Chaque fichier contient la boucle puis sa queue (réverbération) ; le lecteur du site (`src/lib/musique/moteur.ts`) le relance toutes les `boucle` secondes et la queue recouvre la reprise.
