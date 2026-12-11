@@ -45,7 +45,7 @@ accords : leurs notes de passage suivent la gamme de chaque mesure.
 ## Vérifié
 
 - Aucune note de mélodie hors accord (`verifie`) sur les cinquante morceaux ;
-  2 à 10 mesures réharmonisées par morceau, en plus des couleurs et des
+  1 à 10 mesures réharmonisées par morceau, en plus des couleurs et des
   clichés de ligne.
 - Niveaux, coutures des boucles, crêtes.
 - Navigateur : les cinquante fichiers v2 se chargent ; lecture, suites
