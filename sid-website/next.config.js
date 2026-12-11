@@ -17,6 +17,8 @@ const nextConfig = {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
       { source: '/fonts/:path*', headers: year },
+      // Musiques : le numéro de version est dans le nom du fichier (scripts/musique/rendre.py).
+      { source: '/musique/:path*', headers: year },
       { source: '/logo.webp', headers: month },
       { source: '/logo.png', headers: month },
       { source: '/favicon.ico', headers: month },

@@ -13,6 +13,7 @@ import { loadCurrentUser, can } from "@/lib/permissions";
 import type { PermissionKey, Profile } from "@/types/database";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SettingsButton } from "@/components/SettingsButton";
+import { MusiqueBouton, MusiqueDirecteur } from "@/components/musique/Musique";
 import ComfortSync from "@/components/ComfortSync";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { ScrollMemory } from "@/components/ScrollMemory";
@@ -355,6 +356,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {profile && <PaletteButton />}
             {profile && <NotificationBell userId={profile.id} />}
             <TutoHelpButton />
+            {profile && <MusiqueBouton />}
             <SettingsButton />
             <button
               onClick={handleLogout}
@@ -396,6 +398,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
     {profile && <TrollLayer nickname={profile.nickname} />}
     <GardeBoutons />
+    {profile && <MusiqueDirecteur noel={decor ? !!decor.noel : null} />}
     {profile && fresh && <PresenceTracker />}
     {profile && fresh && (
       <AfterIdle>

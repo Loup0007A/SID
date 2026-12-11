@@ -14,13 +14,15 @@ import { ComfortSettings } from "@/components/settings/ComfortSettings";
 import { PrivacySettings } from "@/components/settings/PrivacySettings";
 import { AccountSettings } from "@/components/settings/AccountSettings";
 import { GuideSettings } from "@/components/settings/GuideSettings";
+import { SonSettings } from "@/components/settings/SonSettings";
 import "./settings.css";
 
-type Key = "apparence" | "notifications" | "confort" | "confidentialite" | "compte" | "guide";
+type Key = "apparence" | "notifications" | "confort" | "son" | "confidentialite" | "compte" | "guide";
 const SECTIONS: { key: Key; icon: IconName; label: string; hint: string }[] = [
   { key: "apparence", icon: "palette", label: "Apparence", hint: "Ta carte, ta ligne, ta fiche" },
   { key: "notifications", icon: "bell", label: "Notifications", hint: "Push, sujets, heures calmes" },
   { key: "confort", icon: "eye", label: "Affichage", hint: "Sombre, épuré, texte, animations" },
+  { key: "son", icon: "notes", label: "Son", hint: "Musique, volume, morceau" },
   { key: "confidentialite", icon: "ghost", label: "Confidentialité", hint: "Présence, invisibilité" },
   { key: "compte", icon: "padlock", label: "Compte", hint: "Mot de passe, sessions, données" },
   { key: "guide", icon: "bulb", label: "Guide", hint: "Astuces et visite" },
@@ -103,6 +105,8 @@ export default function SettingsPage() {
             <NotificationSettings />
           ) : section === "confort" ? (
             <ComfortSettings />
+          ) : section === "son" ? (
+            <SonSettings />
           ) : section === "confidentialite" ? (
             <PrivacySettings userId={me.id} />
           ) : section === "compte" ? (

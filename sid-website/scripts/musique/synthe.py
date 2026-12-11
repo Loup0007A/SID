@@ -1,0 +1,491 @@
+"""
+Synthétiseur des musiques du S.I.D.
+
+Tout est calculé ici, note par note : pas d'échantillon ni de boucle venue
+d'ailleurs. Les morceaux (morceaux.py) sont des compositions originales,
+versées dans le domaine public (CC0, voir public/musique/LICENCE.txt).
+
+Dépendances : numpy, scipy ; ffmpeg pour l'encodage (rendre.py).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy import signal
+
+SR = 44100
+TAU = 2 * np.pi
+
+
+def mtof(m: float) -> float:
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def temps(n: int) -> np.ndarray:
+    return np.arange(n) / SR
+
+
+def ech(sec: float) -> int:
+    return max(1, int(round(sec * SR)))
+
+
+def fondu(y: np.ndarray, attaque: float, fin: float, relache: float) -> np.ndarray:
+    """Attaque linéaire, puis relâche (cosinus) à partir de `fin` secondes."""
+    n = y.shape[-1]
+    t = temps(n)
+    e = np.ones(n)
+    if attaque > 0:
+        e = np.minimum(1.0, t / attaque)
+    if relache > 0:
+        r = np.clip((t - fin) / relache, 0, 1)
+        e = e * (0.5 + 0.5 * np.cos(np.pi * r))
+    return y * e
+
+
+def passe_bas(x: np.ndarray, fc: float, ordre: int = 2) -> np.ndarray:
+    sos = signal.butter(ordre, min(fc, SR * 0.45), "low", fs=SR, output="sos")
+    return signal.sosfilt(sos, x, axis=-1)
+
+
+def passe_haut(x: np.ndarray, fc: float, ordre: int = 2) -> np.ndarray:
+    sos = signal.butter(ordre, fc, "high", fs=SR, output="sos")
+    return signal.sosfilt(sos, x, axis=-1)
+
+
+def passe_bande(x: np.ndarray, f1: float, f2: float, ordre: int = 2) -> np.ndarray:
+    sos = signal.butter(ordre, [f1, min(f2, SR * 0.45)], "band", fs=SR, output="sos")
+    return signal.sosfilt(sos, x, axis=-1)
+
+
+# ---------------------------------------------------------------------------
+# Oscillateurs à bande limitée (PolyBLEP) : pas de repliement audible.
+# ---------------------------------------------------------------------------
+
+
+def _polyblep(ph: np.ndarray, dt: np.ndarray) -> np.ndarray:
+    y = np.zeros_like(ph)
+    a = ph < dt
+    u = ph[a] / dt[a]
+    y[a] = u + u - u * u - 1
+    b = ph > 1 - dt
+    u = (ph[b] - 1) / dt[b]
+    y[b] = u * u + u + u + 1
+    return y
+
+
+def phase(freq: np.ndarray, depart: float = 0.0) -> np.ndarray:
+    return (depart + np.cumsum(freq / SR)) % 1.0
+
+
+def scie(freq: np.ndarray, depart: float = 0.0) -> np.ndarray:
+    ph = phase(freq, depart)
+    dt = np.clip(freq / SR, 1e-6, 0.5)
+    return 2 * ph - 1 - _polyblep(ph, dt)
+
+
+def pulsation(freq: np.ndarray, largeur: float = 0.5, depart: float = 0.0) -> np.ndarray:
+    ph = phase(freq, depart)
+    dt = np.clip(freq / SR, 1e-6, 0.5)
+    s1 = 2 * ph - 1 - _polyblep(ph, dt)
+    ph2 = (ph + largeur) % 1.0
+    s2 = 2 * ph2 - 1 - _polyblep(ph2, dt)
+    return 0.5 * (s1 - s2)
+
+
+def vibrato(f: float, n: int, vitesse: float = 5.0, cents: float = 10.0, retard: float = 0.25) -> np.ndarray:
+    t = temps(n)
+    prof = np.clip((t - retard) / 0.4, 0, 1) * cents
+    return f * 2 ** (prof * np.sin(TAU * vitesse * t) / 1200)
+
+
+# ---------------------------------------------------------------------------
+# Instruments : chacun rend une note (tableau mono), vélocité 0..1.
+# ---------------------------------------------------------------------------
+
+
+def piano_electrique(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Piano électrique à lames (synthèse FM) : rond, avec un « tine » à l'attaque."""
+    rel = 0.28
+    n = ech(min(duree, 6.0) + rel)
+    t = temps(n)
+    tenue = np.exp(-(0.9 + f / 900) * t) * 0.8 + 0.2 * np.exp(-0.35 * t)
+    indice = (0.6 + 1.5 * vel) * np.exp(-4.5 * t) + 0.22
+    corps = np.sin(TAU * f * t + indice * np.sin(TAU * f * t))
+    lame = np.sin(TAU * f * t + 1.2 * np.exp(-60 * t) * np.sin(TAU * 13.98 * f * t)) * np.exp(-14 * t) * 0.3 * vel
+    y = (corps * tenue + lame) * (0.35 + 0.65 * vel)
+    return fondu(y, 0.002, min(duree, 6.0), rel)
+
+
+def vibraphone(f: float, duree: float, vel: float = 0.7, trem: float = 5.4) -> np.ndarray:
+    anneau = min(max(duree + 1.4, 2.2), 4.5)
+    n = ech(anneau)
+    t = temps(n)
+    y = np.sin(TAU * f * t) * np.exp(-1.05 * t)
+    y += 0.30 * np.sin(TAU * 3.98 * f * t + 0.3) * np.exp(-5.5 * t)
+    y += 0.06 * np.sin(TAU * 9.92 * f * t + 1.1) * np.exp(-13 * t)
+    maillet = passe_bas(np.random.default_rng(int(f)).standard_normal(n), 2500) * np.exp(-260 * t) * 0.12
+    y = (y + maillet) * (1 - 0.3 * (0.5 + 0.5 * np.sin(TAU * trem * t - np.pi / 2)))
+    return fondu(y * (0.3 + 0.7 * vel), 0.001, anneau - 0.5, 0.5)
+
+
+def celesta(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    anneau = min(max(duree + 0.9, 1.6), 3.2)
+    n = ech(anneau)
+    t = temps(n)
+    y = np.sin(TAU * f * t) * np.exp(-1.6 * t)
+    y += 0.28 * np.sin(TAU * 2.0 * f * t + 0.4) * np.exp(-4.2 * t)
+    y += 0.12 * np.sin(TAU * 3.01 * f * t + 0.9) * np.exp(-7.5 * t)
+    y += 0.05 * np.sin(TAU * 4.03 * f * t) * np.exp(-11 * t)
+    tic = passe_haut(np.random.default_rng(int(f) + 3).standard_normal(n), 3000) * np.exp(-400 * t) * 0.05
+    return fondu((y + tic) * (0.3 + 0.7 * vel), 0.0008, anneau - 0.4, 0.4)
+
+
+def glockenspiel(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    anneau = 2.4
+    n = ech(anneau)
+    t = temps(n)
+    y = np.sin(TAU * f * t) * np.exp(-2.0 * t)
+    y += 0.40 * np.sin(TAU * 2.756 * f * t) * np.exp(-4.0 * t)
+    y += 0.18 * np.sin(TAU * 5.404 * f * t) * np.exp(-8.0 * t)
+    y += 0.08 * np.sin(TAU * 8.933 * f * t) * np.exp(-13 * t)
+    return fondu(y * (0.3 + 0.7 * vel), 0.0005, anneau - 0.4, 0.4)
+
+
+def pincee(f: float, duree: float, vel: float = 0.7, brillance: float = 1.0, amorti: float = 2.5, position: float = 0.18, tenue_max: float = 4.0) -> np.ndarray:
+    """Corde pincée par synthèse additive : les harmoniques aiguës s'éteignent plus vite."""
+    rel = 0.12
+    d = min(duree, tenue_max)
+    n = ech(d + rel)
+    t = temps(n)
+    K = int(max(2, min(48, 9000 / f)))
+    k = np.arange(1, K + 1)[:, None]
+    amp = np.abs(np.sin(np.pi * k * position)) / k ** (1.35 - 0.35 * brillance)
+    dec = amorti * (1 + 0.55 * (k - 1) / max(brillance, 0.3))
+    inharm = 1 + 0.00025 * k * k
+    ph = np.random.default_rng(int(f * 7)).uniform(0, 1, (K, 1)) * 0.3
+    y = (amp * np.sin(TAU * (f * k * inharm * t + ph)) * np.exp(-dec * t)).sum(axis=0)
+    y /= amp.sum()
+    return fondu(y * (0.3 + 0.7 * vel), 0.0012, d, rel)
+
+
+def contrebasse(f: float, duree: float, vel: float = 0.75) -> np.ndarray:
+    y = pincee(f, duree, vel, brillance=0.45, amorti=1.1, position=0.22, tenue_max=2.2)
+    n = y.shape[0]
+    t = temps(n)
+    choc = np.sin(TAU * f * t * (1 + 0.4 * np.exp(-60 * t))) * np.exp(-18 * t) * 0.35
+    return passe_bas(y + choc * (0.3 + 0.7 * vel), 1800)
+
+
+def nappe(f: float, duree: float, vel: float = 0.6, ouverture: float = 1800, voix: int = 3, ecart: float = 9.0, attaque: float = 0.7, relache: float = 1.4, graine: int = 0) -> np.ndarray:
+    """Nappe : scies désaccordées, filtrées, attaque lente. Rend (2, n)."""
+    n = ech(duree + relache)
+    rng = np.random.default_rng(graine + int(f * 13))
+    st = np.zeros((2, n))
+    for v in range(voix):
+        c = (v - (voix - 1) / 2) * ecart * 2 / max(voix - 1, 1)
+        fr = np.full(n, f * 2 ** (c / 1200)) * (1 + 0.0015 * np.sin(TAU * (0.2 + 0.1 * v) * temps(n) + v))
+        s = scie(fr, rng.uniform())
+        pan = (v / max(voix - 1, 1)) * 2 - 1 if voix > 1 else 0
+        st[0] += s * np.cos((pan + 1) * np.pi / 4)
+        st[1] += s * np.sin((pan + 1) * np.pi / 4)
+    st = passe_bas(st, ouverture, 2) / voix
+    return fondu(st * vel, attaque, duree, relache)
+
+
+def cordes(f: float, duree: float, vel: float = 0.6, attaque: float = 0.25, relache: float = 0.5, brillance: float = 2600) -> np.ndarray:
+    """Pupitre de cordes tenues : vibrato, plusieurs archets. Rend (2, n)."""
+    n = ech(duree + relache)
+    st = np.zeros((2, n))
+    rng = np.random.default_rng(int(f * 31))
+    for v, (c, pan) in enumerate([(-6, -0.6), (0, 0.0), (7, 0.6)]):
+        fr = vibrato(f * 2 ** (c / 1200), n, vitesse=5.2 + 0.3 * v, cents=9, retard=0.15)
+        s = scie(fr, rng.uniform())
+        st[0] += s * np.cos((pan + 1) * np.pi / 4)
+        st[1] += s * np.sin((pan + 1) * np.pi / 4)
+    st = passe_bas(st, brillance, 2) / 3
+    return fondu(st * vel, attaque, duree, relache)
+
+
+def cuivre(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Cuivre synthétique : plus il souffle fort, plus le son s'éclaire (additif)."""
+    rel = 0.22
+    n = ech(duree + rel)
+    t = temps(n)
+    souffle = np.minimum(1, t / 0.06) * (0.82 + 0.18 * np.exp(-6 * t))
+    souffle = fondu(souffle, 0, duree, rel)
+    K = int(max(2, min(30, 7000 / f)))
+    fr = vibrato(f, n, vitesse=5.0, cents=7, retard=0.35)
+    ph = np.cumsum(fr / SR)
+    y = np.zeros(n)
+    for k in range(1, K + 1):
+        y += (1 / k) * souffle ** (1 + 0.32 * k) * np.sin(TAU * k * ph + 0.2 * k)
+    return y * 0.55 * (0.35 + 0.65 * vel)
+
+
+def carre(f: float, duree: float, vel: float = 0.6, largeur: float = 0.25, vib: bool = True) -> np.ndarray:
+    """Mélodie de console 8 bits, adoucie."""
+    rel = 0.06
+    n = ech(duree + rel)
+    fr = vibrato(f, n, vitesse=6.0, cents=12, retard=0.22) if vib else np.full(n, f)
+    y = pulsation(fr, largeur)
+    y = passe_bas(y, 6500, 2)
+    t = temps(n)
+    y *= 0.85 + 0.15 * np.exp(-8 * t)
+    return fondu(y * vel, 0.004, duree, rel)
+
+
+def triangle_8bits(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    rel = 0.03
+    n = ech(duree + rel)
+    ph = phase(np.full(n, f))
+    y = 2 * np.abs(2 * ph - 1) - 1
+    y = np.round(y * 8) / 8
+    y = passe_bas(y, 3000, 2)
+    return fondu(y * vel, 0.002, duree, rel)
+
+
+# ---------------------------------------------------------------------------
+# Percussions.
+# ---------------------------------------------------------------------------
+
+
+def _bruit(n: int, graine: int) -> np.ndarray:
+    return np.random.default_rng(graine).standard_normal(n)
+
+
+def grosse_caisse(vel: float = 0.8, douce: bool = True, graine: int = 0) -> np.ndarray:
+    n = ech(0.5)
+    t = temps(n)
+    f = 44 + 95 * np.exp(-t * 32)
+    y = np.sin(TAU * np.cumsum(f) / SR) * np.exp(-t * (7 if douce else 5))
+    clic = passe_bande(_bruit(n, graine), 1500, 6000) * np.exp(-t * 600) * (0.08 if douce else 0.2)
+    return (y + clic) * vel
+
+
+def caisse_claire(vel: float = 0.7, graine: int = 1) -> np.ndarray:
+    n = ech(0.35)
+    t = temps(n)
+    peau = np.sin(TAU * 188 * t) * np.exp(-t * 28) * 0.5
+    timbre = passe_bande(_bruit(n, graine), 1400, 7500) * np.exp(-t * 17)
+    return (peau + timbre * 0.8) * vel
+
+
+def balais(vel: float = 0.5, graine: int = 2) -> np.ndarray:
+    """Coup de balai sur la caisse claire : souffle feutré."""
+    n = ech(0.32)
+    t = temps(n)
+    e = np.minimum(1, t / 0.012) * np.exp(-t * 11)
+    return passe_bande(_bruit(n, graine), 1800, 7000) * e * vel * 0.8
+
+
+def charleston(vel: float = 0.4, ouvert: bool = False, graine: int = 3) -> np.ndarray:
+    n = ech(0.45 if ouvert else 0.09)
+    t = temps(n)
+    y = passe_haut(_bruit(n, graine), 7200, 2) * np.exp(-t * (9 if ouvert else 55))
+    return y * vel
+
+
+def ride(vel: float = 0.35, graine: int = 4) -> np.ndarray:
+    n = ech(1.2)
+    t = temps(n)
+    cloche = sum(np.sin(TAU * f * t + i) * a for i, (f, a) in enumerate([(3150, 0.5), (4870, 0.3), (6730, 0.2), (8300, 0.12)]))
+    souffle = passe_haut(_bruit(n, graine), 5500) * 0.6
+    return (cloche * 0.4 + souffle) * np.exp(-t * 4.2) * np.minimum(1, t / 0.001) * vel
+
+
+def rimshot(vel: float = 0.5, graine: int = 5) -> np.ndarray:
+    n = ech(0.12)
+    t = temps(n)
+    y = passe_bande(_bruit(n, graine), 1200, 4200) * np.exp(-t * 70) + np.sin(TAU * 1700 * t) * np.exp(-t * 90) * 0.6
+    return y * vel
+
+
+def claquement(vel: float = 0.6, graine: int = 6) -> np.ndarray:
+    """Claquement de doigts."""
+    n = ech(0.15)
+    t = temps(n)
+    y = passe_bande(_bruit(n, graine), 1800, 3600, 3) * np.exp(-t * 45)
+    return y * vel * 1.4
+
+
+def grelots(vel: float = 0.5, graine: int = 7) -> np.ndarray:
+    """Grelots de traîneau : une poignée de clochettes secouées."""
+    rng = np.random.default_rng(graine)
+    n = ech(0.6)
+    y = np.zeros(n)
+    for _ in range(9):
+        d = ech(rng.uniform(0, 0.06))
+        m = n - d
+        t = temps(m)
+        base = rng.uniform(3600, 5200)
+        son = sum(np.sin(TAU * base * r * t + rng.uniform(0, 6)) * a for r, a in [(1, 1), (1.47, 0.6), (2.09, 0.4), (2.56, 0.25)])
+        y[d:] += son * np.exp(-t * rng.uniform(14, 22)) * rng.uniform(0.4, 1.0)
+    y += passe_haut(_bruit(n, graine + 1), 6000) * np.exp(-temps(n) * 18) * 0.6
+    return passe_haut(y, 2500) * vel * 0.2
+
+
+def triangle(vel: float = 0.4) -> np.ndarray:
+    n = ech(2.5)
+    t = temps(n)
+    y = sum(np.sin(TAU * f * t) * a * np.exp(-t * d) for f, a, d in [(1250, 0.5, 1.6), (3720, 0.4, 2.0), (6230, 0.3, 2.6), (8810, 0.2, 3.2)])
+    return y * vel * 0.5
+
+
+def timbale(f: float, vel: float = 0.8, graine: int = 8) -> np.ndarray:
+    n = ech(2.2)
+    t = temps(n)
+    fr = f * (1 + 0.06 * np.exp(-t * 9))
+    ph = np.cumsum(fr) / SR
+    y = np.sin(TAU * ph) * np.exp(-t * 1.7) + 0.4 * np.sin(TAU * 1.505 * ph) * np.exp(-t * 3) + 0.25 * np.sin(TAU * 1.99 * ph) * np.exp(-t * 4)
+    y += passe_bas(_bruit(n, graine), 900) * np.exp(-t * 40) * 0.5
+    return y * vel * 0.8
+
+
+def tom(f: float, vel: float = 0.8, graine: int = 9) -> np.ndarray:
+    """Tambour grave (façon taiko) : peau qui descend, souffle."""
+    n = ech(0.9)
+    t = temps(n)
+    fr = f * (1 + 0.5 * np.exp(-t * 25))
+    y = np.sin(TAU * np.cumsum(fr) / SR) * np.exp(-t * 6)
+    y += passe_bas(_bruit(n, graine), 1200) * np.exp(-t * 30) * 0.4
+    return y * vel
+
+
+def bruit_8bits(vel: float = 0.5, longueur: float = 0.12, graine: int = 10, grave: bool = False) -> np.ndarray:
+    n = ech(longueur)
+    rng = np.random.default_rng(graine)
+    pas = 6 if grave else 2
+    y = np.repeat(rng.choice([-1.0, 1.0], n // pas + 1), pas)[:n]
+    t = temps(n)
+    y = y * np.exp(-t * (28 if grave else 45))
+    return passe_bas(y, 6500 if not grave else 2500) * vel * 0.6
+
+
+def craquements(n: int, densite: float = 6.0, graine: int = 11) -> np.ndarray:
+    """Craquements de disque très discrets (stéréo)."""
+    rng = np.random.default_rng(graine)
+    st = np.zeros((2, n))
+    for c in range(2):
+        k = rng.poisson(densite * n / SR)
+        pos = rng.integers(0, n - 200, k)
+        for p in pos:
+            l = rng.integers(20, 120)
+            st[c, p : p + l] += rng.standard_normal(l) * np.exp(-np.arange(l) / (l / 4)) * rng.uniform(0.2, 1)
+    souffle = rng.standard_normal((2, n)) * 0.04
+    return passe_bande(st * 0.25 + souffle, 300, 7000)
+
+
+# ---------------------------------------------------------------------------
+# Effets.
+# ---------------------------------------------------------------------------
+
+
+def reverberation(st: np.ndarray, duree: float = 2.0, predelai: float = 0.02, sombre: float = 0.5, graine: int = 21) -> np.ndarray:
+    """Réverbération par convolution avec une réponse synthétique (stéréo décorrélée)."""
+    n = ech(duree * 1.4)
+    t = temps(n)
+    rng = np.random.default_rng(graine)
+    ir = rng.standard_normal((2, n)) * np.exp(-6.9 * t / duree)
+    clair = ir * np.exp(-t * 3.0)
+    feutre = passe_bas(ir, 1200 + 6000 * (1 - sombre), 1)
+    ir = 0.35 * clair + feutre
+    # Premières réflexions.
+    for d, g in [(0.011, 0.5), (0.019, 0.35), (0.027, 0.3), (0.041, 0.22)]:
+        i = ech(d)
+        ir[0, i] += g * rng.choice([-1, 1])
+        ir[1, ech(d * 1.13)] += g * rng.choice([-1, 1])
+    ir = np.pad(ir, ((0, 0), (ech(predelai), 0)))
+    ir /= np.sqrt((ir**2).sum(axis=1, keepdims=True))
+    out = np.stack([signal.fftconvolve(st[c], ir[c])[: st.shape[1]] for c in range(2)])
+    return passe_haut(out, 120)
+
+
+def echo(st: np.ndarray, delai: float, retour: float = 0.35, repetitions: int = 6, croise: bool = True, fc: float = 3500) -> np.ndarray:
+    out = np.zeros_like(st)
+    d = ech(delai)
+    y = st.copy()
+    for _ in range(repetitions):
+        y = passe_bas(y, fc, 1) * retour
+        y = np.pad(y, ((0, 0), (d, 0)))[:, : st.shape[1]]
+        if croise:
+            y = y[::-1]
+        out += y
+    return out
+
+
+def chorus(st: np.ndarray, profondeur: float = 0.0025, vitesse: float = 0.8, melange: float = 0.4) -> np.ndarray:
+    n = st.shape[1]
+    t = temps(n)
+    out = np.empty_like(st)
+    for c in range(2):
+        retard = (0.008 + profondeur * (1 + np.sin(TAU * vitesse * t + c * np.pi / 2)) / 2) * SR
+        idx = np.arange(n) - retard
+        out[c] = (1 - melange) * st[c] + melange * np.interp(idx, np.arange(n), st[c], left=0, right=0)
+    return out
+
+
+def trem_stereo(st: np.ndarray, vitesse: float = 3.8, profondeur: float = 0.35) -> np.ndarray:
+    """Balance qui oscille (trémolo stéréo des pianos électriques)."""
+    t = temps(st.shape[1])
+    m = profondeur * np.sin(TAU * vitesse * t)
+    return np.stack([st[0] * (1 - m), st[1] * (1 + m)])
+
+
+def saturation(x: np.ndarray, force: float = 1.5) -> np.ndarray:
+    return np.tanh(force * x) / np.tanh(force)
+
+
+def maitrise(st: np.ndarray, rms_cible_db: float = -19.0, plafond_db: float = -1.2) -> np.ndarray:
+    """Mastering doux : nettoyage du grave, compression lente, niveau, limiteur."""
+    st = passe_haut(st, 32, 2)
+    mono = st.mean(axis=0)
+    fen = ech(0.05)
+    env = np.sqrt(np.convolve(mono**2, np.ones(fen) / fen, mode="same") + 1e-12)
+    seuil = 10 ** (-20 / 20)
+    gain = np.where(env > seuil, (env / seuil) ** (1 / 1.8 - 1), 1.0)
+    # Lissage : réaction en 20 ms, retour en 300 ms.
+    b_att, b_rel = np.exp(-1 / (0.02 * SR)), np.exp(-1 / (0.3 * SR))
+    g = np.empty_like(gain)
+    acc = 1.0
+    for i in range(len(gain)):
+        x = gain[i]
+        coef = b_att if x < acc else b_rel
+        acc = coef * acc + (1 - coef) * x
+        g[i] = acc
+    st = st * g
+    rms = np.sqrt((st**2).mean())
+    st *= 10 ** (rms_cible_db / 20) / rms
+    plafond = 10 ** (plafond_db / 20)
+    return np.where(np.abs(st) > plafond * 0.8, np.sign(st) * (plafond * 0.8 + plafond * 0.2 * np.tanh((np.abs(st) - plafond * 0.8) / (plafond * 0.2))), st)
+
+
+# ---------------------------------------------------------------------------
+# Table de mixage.
+# ---------------------------------------------------------------------------
+
+
+class Table:
+    """Pistes stéréo nommées ; chaque note est posée à son instant, avec panoramique."""
+
+    def __init__(self, duree: float):
+        self.n = ech(duree)
+        self.pistes: dict[str, np.ndarray] = {}
+
+    def piste(self, nom: str) -> np.ndarray:
+        if nom not in self.pistes:
+            self.pistes[nom] = np.zeros((2, self.n))
+        return self.pistes[nom]
+
+    def pose(self, nom: str, son: np.ndarray, t: float, pan: float = 0.0, gain: float = 1.0) -> None:
+        p = self.piste(nom)
+        i = ech(t) if t > 0 else 0
+        if i >= self.n:
+            return
+        if son.ndim == 1:
+            a = (pan + 1) * np.pi / 4
+            son = np.stack([son * np.cos(a), son * np.sin(a)]) * np.sqrt(2)
+        elif pan:
+            a = (pan + 1) * np.pi / 4
+            son = np.stack([son[0] * np.cos(a), son[1] * np.sin(a)]) * np.sqrt(2)
+        m = min(son.shape[1], self.n - i)
+        p[:, i : i + m] += son[:, :m] * gain

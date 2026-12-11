@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { JEUX } from "./jeux";
 import { hasard, lirePalette, type CreerJeu, type Jeu } from "./jeux/moteur";
+import { useSourdine } from "@/components/musique/Musique";
 
 /**
  * Fait tourner un mini-jeu du calendrier de l'avent sur un canevas :
@@ -19,6 +20,8 @@ export function MiniJeu({ jeu, graine, onFin }: { jeu: string; graine: number; o
   const [decompte, setDecompte] = useState(3);
   const [score, setScore] = useState(0);
   const def = JEUX[jeu];
+  // Musique du site : en retrait pendant la partie, coupée pour les jeux de notes.
+  useSourdine("mini-jeu", jeu === "chorale" || jeu === "carillon" ? 0 : 0.3);
   // Le code du jeu arrive à la demande ; le compte à rebours attend qu'il soit là.
   const [charge, setCharge] = useState<{ jeu: string; creer: CreerJeu } | null>(null);
   const [echec, setEchec] = useState(false);
