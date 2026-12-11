@@ -10,6 +10,8 @@ Dépendances : numpy, scipy ; ffmpeg pour l'encodage (rendre.py).
 
 from __future__ import annotations
 
+import functools
+
 import numpy as np
 from scipy import signal
 
@@ -40,6 +42,113 @@ def fondu(y: np.ndarray, attaque: float, fin: float, relache: float) -> np.ndarr
         r = np.clip((t - fin) / relache, 0, 1)
         e = e * (0.5 + 0.5 * np.cos(np.pi * r))
     return y * e
+
+
+# Phrasé lié (Lot 121) : une note liée à la précédente part de sa hauteur et y
+# glisse, sans nouvelle attaque ; une note suivie d'une note liée s'arrête vite.
+# Posé par `rejoue` (appelé par phrase.py), lu par les instruments.
+_LIE = {"de": None, "glisse": 0.0, "suite": False, "fondu": 0.03, "phase0": 0.0, "ph": None, "vers": None, "glisse_vers": 0.0, "fin": 0.0, "f_fin": None}
+_RECETTE: dict = {"son": None}
+_PROFONDEUR = [0]
+
+
+def lie_attaque(a: float) -> float:
+    return _LIE["fondu"] if _LIE["de"] is not None else a
+
+
+def lie_relache(r: float) -> float:
+    """Une note suivie d'une note liée s'éteint pendant que l'autre entre (fondu complémentaire)."""
+    return _LIE["fondu"] if _LIE["suite"] else r
+
+
+def _ph(fr: np.ndarray) -> np.ndarray:
+    """Phase d'un instrument à une voix ; une note liée reprend la phase de la précédente."""
+    ph = _LIE["phase0"] + np.cumsum(fr / SR)
+    _LIE["ph"] = ph
+    return ph
+
+
+def lie_marque() -> float:
+    """0 pour une note liée : ni coup de langue, ni glissé d'attaque."""
+    return 0.0 if _LIE["de"] is not None else 1.0
+
+
+def _lisse(x: np.ndarray) -> np.ndarray:
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def _liaison(fr: np.ndarray, f: float) -> np.ndarray:
+    """Hauteur d'une note liée. Elle part de la hauteur réelle de la précédente et
+    glisse vers la sienne ; une note suivie d'une note liée fige son vibrato à
+    l'instant du passage et glisse avec la suivante : les deux restent à l'unisson
+    pendant le fondu."""
+    de, duree = _LIE["de"], _LIE["glisse"]
+    t = None
+    if de is not None and abs(de / f - 1) > 1e-4:
+        t = temps(len(fr))
+        x = _lisse(t / duree) if duree > 0 else np.ones(len(fr))
+        fr = fr * (de / f) ** (1 - x)
+    vers = _LIE["vers"]
+    if vers is not None:
+        t = temps(len(fr)) if t is None else t
+        k = min(len(fr) - 1, ech(_LIE["fin"]))
+        f0 = float(fr[k])
+        duree = _LIE["glisse_vers"]
+        x = _lisse((t[k:] - _LIE["fin"]) / duree) if duree > 0 else np.ones(len(fr) - k)
+        fr = fr.copy()
+        fr[k:] = f0 * (vers / f0) ** x
+        _LIE["f_fin"] = f0
+    return fr
+
+
+def lie(liaison: float, portamento: float, port_ms=(60, 110), lie_ms=(14, 24), fondu_ms: float = 30):
+    """Instrument qui sait lier ses notes. `liaison` : chance qu'une note enchaînée
+    soit liée ; `portamento` : chance qu'un lien s'entende comme un vrai glissé
+    (`port_ms`), sinon passage net d'un doigt à l'autre (`lie_ms`)."""
+
+    def deco(fn):
+        @functools.wraps(fn)
+        def g(*args, **kw):
+            _PROFONDEUR[0] += 1
+            try:
+                son = fn(*args, **kw)
+            finally:
+                _PROFONDEUR[0] -= 1
+            if _PROFONDEUR[0] == 0:
+                _RECETTE.update(son=son, fn=fn, args=args, kw=kw, liaison=liaison, portamento=portamento, port_ms=port_ms, lie_ms=lie_ms, fondu=fondu_ms / 1000)
+            return son
+
+        return g
+
+    return deco
+
+
+def recette(son) -> dict | None:
+    """La recette de `son` s'il sort tout juste d'un instrument qui sait lier."""
+    if son is not _RECETTE["son"]:
+        return None
+    r = dict(_RECETTE)
+    _RECETTE["son"] = None
+    return r
+
+
+def rejoue(r: dict, de: float | None, glisse: float, vers: float | None = None, glisse_vers: float = 0.0, duree: float | None = None, phase0: float = 0.0):
+    """Rejoue une note avec son phrasé ; rend (son, phase de l'instrument ou None,
+    hauteur réelle au passage vers la note suivante ou None)."""
+    args, kw = list(r["args"]), dict(r["kw"])
+    if duree is not None:
+        if len(args) >= 2:
+            args[1] = duree
+        else:
+            kw["duree"] = duree
+    _LIE.update(de=de, glisse=glisse, suite=vers is not None, fondu=r["fondu"], phase0=phase0, ph=None, vers=vers, glisse_vers=glisse_vers, fin=duree or 0.0, f_fin=None)
+    _PROFONDEUR[0] += 1
+    try:
+        return r["fn"](*args, **kw), _LIE["ph"], _LIE["f_fin"]
+    finally:
+        _PROFONDEUR[0] -= 1
+        _LIE.update(de=None, glisse=0.0, suite=False, fondu=0.03, phase0=0.0, ph=None, vers=None, glisse_vers=0.0, fin=0.0, f_fin=None)
 
 
 def passe_bas(x: np.ndarray, fc: float, ordre: int = 2) -> np.ndarray:
@@ -104,7 +213,8 @@ def vibrato(f: float, n: int, vitesse: float = 5.0, cents: float = 10.0, retard:
     t = temps(n)
     prof = np.clip((t - retard) / 0.4, 0, 1) * cents * (1 + 0.15 * lent(n, 0.7))
     ph = TAU * np.cumsum(vitesse * derive(n, 70, 0.8)) / SR + a.uniform(0, TAU)
-    return f * 2 ** (prof * np.sin(ph) / 1200) * derive(n, 2.0, 1.2)
+    fr = f * 2 ** (prof * np.sin(ph) / 1200) * derive(n, 2.0, 1.2)
+    return _liaison(fr, f) if (_LIE["de"] is not None or _LIE["vers"] is not None) else fr
 
 
 # ---------------------------------------------------------------------------
@@ -208,8 +318,10 @@ def nappe(f: float, duree: float, vel: float = 0.6, ouverture: float = 1800, voi
     return fondu(st * vel, attaque, duree, relache)
 
 
+@lie(0.85, 0.12, (60, 100), (16, 28), fondu_ms=80)
 def cordes(f: float, duree: float, vel: float = 0.6, attaque: float = 0.25, relache: float = 0.5, brillance: float = 2600) -> np.ndarray:
     """Pupitre de cordes tenues : vibrato, plusieurs archets. Rend (2, n)."""
+    attaque, relache = lie_attaque(attaque), lie_relache(relache)
     n = ech(duree + relache)
     st = np.zeros((2, n))
     rng = alea()
@@ -223,24 +335,31 @@ def cordes(f: float, duree: float, vel: float = 0.6, attaque: float = 0.25, rela
     return fondu(st * vel, attaque, duree, relache)
 
 
+@lie(0.55, 0.1, (40, 70), (12, 20))
 def cuivre(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Cuivre synthétique : plus il souffle fort, plus le son s'éclaire (additif)."""
-    rel = 0.22
+    entree, sortie = _LIE["de"] is not None, _LIE["suite"]
+    rel = lie_relache(0.22)
     n = ech(duree + rel)
     t = temps(n)
-    souffle = np.minimum(1, t / 0.06) * (0.82 + 0.18 * np.exp(-6 * t))
-    souffle = fondu(souffle, 0, duree, rel)
+    # Lié : le souffle reste plein d'une note à l'autre, le fondu se fait sur le son.
+    souffle = (1.0 if entree else np.minimum(1, t / 0.06)) * (0.82 + 0.18 * lie_marque() * np.exp(-6 * t))
+    if not sortie:
+        souffle = fondu(souffle, 0, duree, rel)
     K = int(max(2, min(30, 7000 / f)))
     a = alea()
-    glisse = a.uniform(0.006, 0.02) * np.exp(-t / a.uniform(0.02, 0.05))
+    glisse = a.uniform(0.006, 0.02) * np.exp(-t / a.uniform(0.02, 0.05)) * lie_marque()
     fr = vibrato(f, n, vitesse=5.0, cents=7, retard=0.35) * (1 - glisse)
-    ph = np.cumsum(fr / SR)
+    ph = _ph(fr)
     y = np.zeros(n)
     eclat = a.uniform(0.28, 0.36) - 0.06 * (vel - 0.6)
     for k in range(1, K + 1):
         y += (a.uniform(0.88, 1.12) / k) * souffle ** (1 + eclat * k) * np.sin(TAU * k * ph + 0.2 * k)
     levres = passe_bande(a.standard_normal(n), max(300, 2 * f), min(4000, 9 * f)) * souffle**2 * 0.04 * vel
-    return (y + levres) * 0.55 * (0.35 + 0.65 * vel)
+    y = (y + levres) * 0.55 * (0.35 + 0.65 * vel)
+    if entree or sortie:
+        y = fondu(y, _LIE["fondu"] if entree else 0, duree if sortie else n / SR, rel if sortie else 0)
+    return y
 
 
 def carre(f: float, duree: float, vel: float = 0.6, largeur: float = 0.25, vib: bool = True) -> np.ndarray:
@@ -527,12 +646,20 @@ class Table:
 
     def __init__(self, duree: float):
         self.n = ech(duree)
-        self.pistes: dict[str, np.ndarray] = {}
+        self._pistes: dict[str, np.ndarray] = {}
+        # Appelé avant toute lecture des pistes : rend les notes liées en attente.
+        self.avant_lecture = None
+
+    @property
+    def pistes(self) -> dict[str, np.ndarray]:
+        if self.avant_lecture:
+            self.avant_lecture()
+        return self._pistes
 
     def piste(self, nom: str) -> np.ndarray:
-        if nom not in self.pistes:
-            self.pistes[nom] = np.zeros((2, self.n))
-        return self.pistes[nom]
+        if nom not in self._pistes:
+            self._pistes[nom] = np.zeros((2, self.n))
+        return self._pistes[nom]
 
     def pose(self, nom: str, son: np.ndarray, t: float, pan: float = 0.0, gain: float = 1.0) -> None:
         p = self.piste(nom)
@@ -554,19 +681,20 @@ class Table:
 # ---------------------------------------------------------------------------
 
 
+@lie(0.75, 0.08, (40, 70), (10, 18))
 def flute(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Flûte douce : sinus, un peu de deuxième harmonique, souffle et vibrato tardif."""
-    rel = 0.18
+    rel = lie_relache(0.18)
     n = ech(duree + rel)
     t = temps(n)
     fr = vibrato(f, n, vitesse=5.0, cents=14, retard=0.3)
-    ph = np.cumsum(fr / SR)
+    ph = _ph(fr)
     h2, h3 = (0.08 + 0.1 * vel) * j(0.2), (0.02 + 0.05 * vel) * j(0.3)
     y = np.sin(TAU * ph) + h2 * np.sin(TAU * 2 * ph + 0.5) + h3 * np.sin(TAU * 3 * ph)
     souffle = passe_bande(_bruit(n, int(f)), f * 0.8, min(f * 6, 15000)) * 0.06 * (1 + 0.3 * lent(n, 3))
-    chiff = passe_bande(_bruit(n, int(f) + 1), min(f * 2, 9000), min(f * 5, 15000)) * np.exp(-t / 0.035) * 0.12 * j(0.4)
+    chiff = passe_bande(_bruit(n, int(f) + 1), min(f * 2, 9000), min(f * 5, 15000)) * np.exp(-t / 0.035) * 0.12 * j(0.4) * lie_marque()
     y = (y + souffle + chiff) * (1 + 0.04 * lent(n, 0.8))
-    return fondu(y * (0.3 + 0.7 * vel), 0.07, duree, rel)
+    return fondu(y * (0.3 + 0.7 * vel), lie_attaque(0.07), duree, rel)
 
 
 def orgue(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
@@ -667,8 +795,10 @@ _VOYELLES = {
 }
 
 
+@lie(0.8, 0.1, (60, 100), (18, 30), fondu_ms=80)
 def choeur(f: float, duree: float, vel: float = 0.6, voyelle: str = "a", attaque: float = 0.6, relache: float = 1.0, graine: int = 0) -> np.ndarray:
     """Chœur « aah » : plusieurs voix, harmoniques pesées par les formants. Rend (2, n)."""
+    attaque, relache = lie_attaque(attaque), lie_relache(relache)
     n = ech(duree + relache)
     rng = alea()
     K = int(max(2, min(60, 5000 / f)))
@@ -837,6 +967,7 @@ def cloche(f: float, vel: float = 0.7, duree: float = 6.0) -> np.ndarray:
     return fondu((y / 2.5 + frappe) * vel, 0.001, duree - 1.0, 1.0)
 
 
+@lie(0.65, 0.12, (40, 70), (12, 20))
 def cor(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Cor : cuivre rond, pavillon tourné vers l'arrière."""
     y = cuivre(f, duree, vel * 0.9)
@@ -882,15 +1013,16 @@ def grand_orgue(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     return fondu((y / 5.0 + chiff) * vel, 0.035, duree, rel)
 
 
+@lie(1.0, 1.0, (90, 160), (90, 160))
 def theremine(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Thérémine : sinus glissé, vibrato large."""
-    rel = 0.2
+    rel = lie_relache(0.2)
     n = ech(duree + rel)
     t = temps(n)
-    fr = vibrato(f, n, vitesse=6.0, cents=28, retard=0.1) * (1 - 0.03 * np.exp(-t * 18))
-    ph = np.cumsum(fr / SR)
+    fr = vibrato(f, n, vitesse=6.0, cents=28, retard=0.1) * (1 - 0.03 * lie_marque() * np.exp(-t * 18))
+    ph = _ph(fr)
     y = np.sin(TAU * ph) + 0.15 * np.sin(TAU * 2 * ph) + 0.05 * np.sin(TAU * 3 * ph)
-    return fondu(y * vel, 0.12, duree, rel)
+    return fondu(y * vel, lie_attaque(0.12), duree, rel)
 
 
 def clavecin(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
@@ -948,9 +1080,10 @@ def feu_artifice(vel: float = 0.5, graine: int = 31) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 
+@lie(0.6, 0.0, (8, 12), (8, 12), fondu_ms=20)
 def accordeon(f: float, duree: float, vel: float = 0.6, musette: float = 9.0) -> np.ndarray:
     """Accordéon : deux anches désaccordées (musette), souffle du soufflet."""
-    rel = 0.08
+    rel = lie_relache(0.08)
     n = ech(duree + rel)
     t = temps(n)
     y = np.zeros(n)
@@ -959,23 +1092,24 @@ def accordeon(f: float, duree: float, vel: float = 0.6, musette: float = 9.0) ->
         y += pulsation(fr, 0.32, depart=abs(c) / 40)
     y = passe_bas(y / 3, min(3200, f * 9), 2)
     souffle = 1 + 0.05 * np.sin(TAU * 4.5 * t)
-    return fondu(y * souffle * vel, 0.03, duree, rel)
+    return fondu(y * souffle * vel, lie_attaque(0.03), duree, rel)
 
 
+@lie(0.75, 0.08, (40, 70), (10, 18))
 def clarinette(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Clarinette : harmoniques impaires, son boisé."""
-    rel = 0.1
+    rel = lie_relache(0.1)
     n = ech(duree + rel)
     t = temps(n)
     fr = vibrato(f, n, vitesse=5.0, cents=6, retard=0.4)
-    ph = np.cumsum(fr / SR)
+    ph = _ph(fr)
     y = np.zeros(n)
     for k, a in ((1, 1.0), (3, 0.45), (5, 0.22), (7, 0.1), (2, 0.06), (9, 0.05)):
         if f * k < 12000:
             y += a * np.sin(TAU * k * ph + 0.3 * k)
     souffle = passe_bande(_bruit(n, int(f) + 33), f, min(f * 8, 12000)) * 0.03
-    y = (y + souffle) * (0.9 + 0.1 * np.exp(-t * 8))
-    return fondu(y * 0.6 * (0.35 + 0.65 * vel), 0.04, duree, rel)
+    y = (y + souffle) * (0.9 + 0.1 * lie_marque() * np.exp(-t * 8))
+    return fondu(y * 0.6 * (0.35 + 0.65 * vel), lie_attaque(0.04), duree, rel)
 
 
 def guitare_satur(f: float, duree: float, vel: float = 0.7, quinte: bool = True) -> np.ndarray:
@@ -1098,13 +1232,14 @@ def tuba(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
     return y + corps
 
 
+@lie(0.8, 0.35, (45, 90), (12, 20))
 def saxo(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Saxophone : anche (harmoniques fortes), souffle, vibrato expressif, attaque un peu glissée."""
-    rel = 0.12
+    rel = lie_relache(0.12)
     n = ech(duree + rel)
     t = temps(n)
-    fr = vibrato(f, n, vitesse=5.2, cents=18, retard=0.25) * (1 - 0.02 * np.exp(-t * 25))
-    ph = np.cumsum(fr / SR)
+    fr = vibrato(f, n, vitesse=5.2, cents=18, retard=0.25) * (1 - 0.02 * lie_marque() * np.exp(-t * 25))
+    ph = _ph(fr)
     y = np.zeros(n)
     eclat = 0.55 + 0.45 * vel
     for k in range(1, int(min(24, 9000 / f)) + 1):
@@ -1112,9 +1247,10 @@ def saxo(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     y = passe_bande(y, f * 0.8, min(5500, f * 14), 1)
     souffle = passe_bande(_bruit(n, int(f) + 45), 1500, 7000) * 0.05
     y = np.tanh(1.4 * y) + souffle
-    return fondu(y * 0.6 * (0.35 + 0.65 * vel), 0.035, duree, rel)
+    return fondu(y * 0.6 * (0.35 + 0.65 * vel), lie_attaque(0.035), duree, rel)
 
 
+@lie(0.6, 0.25, (40, 80), (12, 20))
 def trompette_sourdine(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Trompette bouchée (sourdine wah-wah) : nasillarde, lointaine."""
     y = cuivre(f, duree, vel)
@@ -1124,54 +1260,58 @@ def trompette_sourdine(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     return y * (0.85 + 0.15 * np.sin(TAU * 3.2 * t))
 
 
+@lie(0.75, 0.08, (40, 70), (10, 18))
 def hautbois(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Hautbois : anche double, nasillard et chantant."""
-    rel = 0.1
+    rel = lie_relache(0.1)
     n = ech(duree + rel)
     fr = vibrato(f, n, vitesse=5.5, cents=10, retard=0.3)
-    ph = np.cumsum(fr / SR)
+    ph = _ph(fr)
     y = np.zeros(n)
     for k, a in ((1, 0.6), (2, 1.0), (3, 0.8), (4, 0.55), (5, 0.35), (6, 0.2), (7, 0.12)):
         if f * k < 12000:
             y += a * np.sin(TAU * k * ph + 0.5 * k)
     y = passe_bande(y, 700, 6000, 1)
     souffle = passe_bande(_bruit(n, int(f) + 47), 2000, 7000) * 0.03
-    return fondu((y * 0.45 + souffle) * (0.35 + 0.65 * vel), 0.05, duree, rel)
+    return fondu((y * 0.45 + souffle) * (0.35 + 0.65 * vel), lie_attaque(0.05), duree, rel)
 
 
+@lie(0.8, 0.6, (40, 80), (14, 22))
 def sifflement(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Quelqu'un qui siffle : sinus pur, souffle, petit glissé d'attaque."""
-    rel = 0.08
+    rel = lie_relache(0.08)
     n = ech(duree + rel)
     t = temps(n)
-    fr = vibrato(f, n, vitesse=6.0, cents=20, retard=0.2) * (1 - 0.03 * np.exp(-t * 30))
-    ph = np.cumsum(fr / SR)
+    fr = vibrato(f, n, vitesse=6.0, cents=20, retard=0.2) * (1 - 0.03 * lie_marque() * np.exp(-t * 30))
+    ph = _ph(fr)
     y = np.sin(TAU * ph) + 0.04 * np.sin(TAU * 2 * ph)
     souffle = passe_bande(_bruit(n, int(f) + 49), f * 0.9, f * 1.3) * 0.12
-    return fondu((y + souffle) * (0.3 + 0.7 * vel), 0.03, duree, rel)
+    return fondu((y + souffle) * (0.3 + 0.7 * vel), lie_attaque(0.03), duree, rel)
 
 
+@lie(0.75, 0.08, (40, 70), (10, 18))
 def ocarina(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Ocarina : rond, presque un sinus, souffle doux et attaque « soufflée »."""
-    rel = 0.1
+    rel = lie_relache(0.1)
     n = ech(duree + rel)
     t = temps(n)
     fr = vibrato(f, n, vitesse=4.5, cents=9, retard=0.35)
-    ph = np.cumsum(fr / SR)
+    ph = _ph(fr)
     y = np.sin(TAU * ph) + 0.06 * np.sin(TAU * 3 * ph)
-    souffle = passe_bande(_bruit(n, int(f) + 51), f * 0.7, f * 2.5) * (0.05 + 0.15 * np.exp(-t * 20))
-    return fondu((y + souffle) * (0.3 + 0.7 * vel), 0.04, duree, rel)
+    souffle = passe_bande(_bruit(n, int(f) + 51), f * 0.7, f * 2.5) * (0.05 + 0.15 * lie_marque() * np.exp(-t * 20))
+    return fondu((y + souffle) * (0.3 + 0.7 * vel), lie_attaque(0.04), duree, rel)
 
 
+@lie(0.6, 0.15, (30, 60), (10, 18))
 def harmonica(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Harmonica : anche libre, un peu de battement, souffle."""
-    rel = 0.08
+    rel = lie_relache(0.08)
     n = ech(duree + rel)
     t = temps(n)
     y = pulsation(np.full(n, f), 0.42) * 0.6 + pulsation(np.full(n, f * 1.004), 0.42) * 0.4
     y = passe_bande(y, 500, 4500, 2) * (0.9 + 0.1 * np.sin(TAU * 5.5 * t))
     souffle = passe_bande(_bruit(n, int(f) + 53), 1500, 5000) * 0.04
-    return fondu((y + souffle) * 0.8 * (0.3 + 0.7 * vel), 0.03, duree, rel)
+    return fondu((y + souffle) * 0.8 * (0.3 + 0.7 * vel), lie_attaque(0.03), duree, rel)
 
 
 def steel(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
@@ -1184,14 +1324,17 @@ def steel(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     return fondu((y + frappe) * vel, 0.002, n / SR - 0.3, 0.3)
 
 
+@lie(0.85, 0.3, (70, 120), (14, 24))
 def violon(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Violon solo : archet, vibrato marqué, brillant."""
-    rel = 0.15
+    rel = lie_relache(0.15)
     n = ech(duree + rel)
     fr = vibrato(f, n, vitesse=5.8, cents=22, retard=0.15)
-    ph = np.cumsum(fr / SR)
-    y = scie(fr) * 0.7 + np.sin(TAU * ph) * 0.3
+    ph = _ph(fr)
+    phm = ph % 1.0
+    dent = 2 * phm - 1 - _polyblep(phm, np.clip(fr / SR, 1e-6, 0.5))
+    y = dent * 0.7 + np.sin(TAU * ph) * 0.3
     y = passe_bande(y, 250, 5500, 2)
     y = y + 0.4 * passe_bande(y, 2500, 3500, 1)
     archet = passe_bande(_bruit(n, int(f) + 57), 2000, 8000) * 0.02
-    return fondu((y + archet) * 0.7 * (0.35 + 0.65 * vel), 0.06, duree, rel)
+    return fondu((y + archet) * 0.7 * (0.35 + 0.65 * vel), lie_attaque(0.06), duree, rel)

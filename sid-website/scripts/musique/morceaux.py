@@ -75,8 +75,10 @@ from synthe import (
     synth_pince,
 )
 
-from nuances import nuance, vivifie
-from synthe import SR
+from nuances import _phrase as nuances_phrase
+from nuances import nuance, retombee, rubato, vivifie
+from phrase import rend as rend_lie
+from synthe import SR, recette
 
 QUEUE = 3.5
 
@@ -94,6 +96,11 @@ class Partition:
         self.boucle = mesures * tpm * 60 / bpm
         self.table = Table(self.boucle + queue)
         self.rng = np.random.default_rng(graine)
+        # Notes liées en attente (phrase.py), rendues à la première lecture des pistes.
+        self.attente: list[dict] = []
+        self.table.avant_lecture = lambda: rend_lie(self)
+        self.rubato = rubato()
+        self.phrase_s = nuances_phrase(self) * tpm * 60 / bpm
 
     def sec(self, temps_: float) -> float:
         return temps_ * 60 / self.bpm
@@ -102,13 +109,21 @@ class Partition:
         f = pos - math.floor(pos)
         if self.swing != 0.5 and abs(f - 0.5) < 1e-9:
             pos = math.floor(pos) + self.swing
-        return ((mesure - 1) * self.tpm + pos) * 60 / self.bpm
+        t = ((mesure - 1) * self.tpm + pos) * 60 / self.bpm
+        if self.rubato:
+            # Tempo 1 + r·cos : plus large aux bords de la phrase, plus allant au milieu.
+            t += self.rubato * self.phrase_s / (2 * math.pi) * math.sin(2 * math.pi * t / self.phrase_s)
+        return t
 
     def joue(self, piste: str, son: np.ndarray, mesure: int, pos: float, pan: float = 0.0, gain: float = 1.0, humain: float = 0.004) -> None:
         t = self.t(mesure, pos) + (self.rng.normal(0, humain) if humain else 0)
-        son = vivifie(son, nuance(self, mesure, pos, son.shape[-1] / SR))
+        db = nuance(self, mesure, pos, son.shape[-1] / SR)
         # Une note un peu en avance sur le tout premier temps part un peu après (et non pile à 0).
-        self.table.pose(piste, son, abs(t), pan, gain)
+        r = recette(son)
+        if r is not None:
+            self.attente.append({"piste": piste, "r": r, "t": abs(t), "pan": pan, "gain": gain, "db": db})
+            return
+        self.table.pose(piste, vivifie(son, db), abs(t), pan, gain)
 
     def vel(self, v: float, ecart: float = 0.06) -> float:
         return float(np.clip(v + self.rng.normal(0, ecart), 0.05, 1.0))
@@ -161,6 +176,7 @@ def mixe(p: Partition, reglages: dict[str, tuple[float, float, float]], rev: dic
         sec += e
         envoi_rev += e * 0.5
     sec += reverberation(envoi_rev, duree=rev.get("duree", 2.0), predelai=rev.get("predelai", 0.02), sombre=rev.get("sombre", 0.5))
+    sec = retombee(sec, p)
     sec = finit_mix(sec, p, contexte)
     CONTEXTE.clear()
     return sec

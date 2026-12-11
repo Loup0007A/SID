@@ -294,6 +294,7 @@ def prepare_mix(p, reglages: dict, rev: dict, contexte: dict) -> tuple[dict, dic
         pistes.pop(k, None)
     if prof.basse:
         genere_basse(p, contexte["A"], contexte["tpm"], prof.basse)
+        pistes = p.table.pistes  # rend les notes liées de la basse (arco)
     for k in prof.renforce:
         if k in pistes:
             pistes[k] = _renforce(pistes[k])

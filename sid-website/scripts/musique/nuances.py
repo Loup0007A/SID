@@ -12,6 +12,12 @@ variation de force, comme sous les doigts d'un musicien.
 L'ampleur dépend du morceau (`EXPRESSION`) : grande pour les morceaux
 orchestraux ou acoustiques, réduite pour les morceaux électroniques, où la
 régularité fait partie du style.
+
+Lot 121 :
+- rubato (`RUBATO`) : dans les morceaux lents, la phrase s'élargit à ses bords
+  et avance en son milieu ; la boucle garde exactement sa durée ;
+- retombée : si la fin de la boucle est nettement plus forte que sa reprise,
+  la dernière mesure et demie redescend en douceur.
 """
 
 from __future__ import annotations
@@ -36,13 +42,30 @@ EXPRESSION = {
     "depouillement": 0.6, "scene": 0.8,
 }
 
-_ETAT = {"expr": 1.0}
+# Ampleur du rubato : écart de tempo maximal (0,03 = 3 %).
+RUBATO = {
+    "veillee": 0.03, "neige": 0.03, "lettre": 0.03, "brume": 0.03, "abysses": 0.03,
+    "sous-bois": 0.03, "bleuets": 0.03, "lettres": 0.03, "aube": 0.03, "cimetiere": 0.025,
+    "village": 0.02, "carillon": 0.02, "muguet": 0.02, "cloches": 0.02, "slow": 0.02,
+    "manoir": 0.015, "declassifie": 0.02, "proclamation": 0.012, "bouquet": 0.012, "brasombre": 0.012,
+}
+
+_ETAT = {"expr": 1.0, "cle": ""}
 
 
 def debut(cle: str) -> None:
     """Appelé avant de rendre un morceau : même hasard à chaque rendu, ampleur du morceau."""
     vivant(zlib.crc32(cle.encode()) & 0xFFFF)
     _ETAT["expr"] = _VIVANT["expr"] = EXPRESSION.get(cle, 1.0)
+    _ETAT["cle"] = cle
+
+
+def expression() -> float:
+    return _ETAT["expr"]
+
+
+def rubato() -> float:
+    return RUBATO.get(_ETAT["cle"], 0.0)
 
 
 def _accent(tpm: int, pos: float) -> float:
@@ -104,3 +127,27 @@ def vivifie(son: np.ndarray, db: float) -> np.ndarray:
     if env is None:
         return (grave + aigu * (1 + k)) * g
     return (grave * env + aigu * (1 + k) * env**2.5) * g
+
+
+def retombee(st: np.ndarray, p) -> np.ndarray:
+    """Adoucit la reprise quand la boucle finit bien plus fort qu'elle ne commence."""
+    n = int(round(p.boucle * SR))
+    mesure = int(p.tpm * 60 / p.bpm * SR)
+    if st.shape[1] < n + 1 or n < 3 * mesure:
+        return st
+    debut = st[:, :mesure].copy()
+    queue = st[:, n : n + mesure]
+    debut[:, : queue.shape[1]] += queue
+    fin = st[:, n - mesure : n]
+
+    def niveau(x: np.ndarray) -> float:
+        return 20 * math.log10(float(np.sqrt((x**2).mean())) + 1e-9)
+
+    ecart = niveau(fin) - niveau(debut)
+    if ecart <= 1.5:
+        return st
+    baisse = -min(3.0, 0.6 * (ecart - 1.0))
+    t0 = n - int(1.5 * mesure)
+    x = np.clip((np.arange(st.shape[1]) - t0) / (n - t0), 0, 1)
+    x = x * x * (3 - 2 * x)
+    return st * 10 ** (baisse * x / 20)

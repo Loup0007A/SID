@@ -13,8 +13,10 @@ import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from
  *   récap), à la suite ou un seul imposé, tant que le membre le veut (`fetes`) ;
  * - les morceaux du membre (fichiers de son appareil) se choisissent comme
  *   les autres et ne quittent pas le navigateur ;
- * - fondu enchaîné entre deux morceaux, chacun reprend là où on l'avait
- *   laissé (sauf dans une sélection, où il repart du début) ;
+ * - fondu enchaîné à puissance constante entre deux morceaux, chacun reprend
+ *   là où on l'avait laissé (sauf dans une sélection, où il repart du début) ;
+ * - dans une suite, le morceau finit son tour, sa réverbération s'éteint et le
+ *   suivant (chargé pendant le dernier tour) part de son début ;
  * - extraits à écouter depuis les réglages, même musique coupée ;
  * - rien ne se télécharge tant que la musique n'est pas activée ;
  * - coupée quand l'onglet est caché, baissée pendant les mini-jeux.
@@ -79,8 +81,28 @@ export const PREFS_DEFAUT: PrefsMusique = {
   tours: 3,
   choisi: false,
 };
-const FONDU = 1.4;
+const FONDU = 1.8;
 const AVANCE = 4;
+/** Silence entre la fin d'un tour et le début du morceau suivant, dans une suite. */
+const SOUFFLE = 0.35;
+
+/** Fondu à puissance constante (deux morceaux différents ne s'additionnent pas en phase). */
+function fondre(g: AudioParam, vers: number, t: number, duree: number, de = g.value) {
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(de, t);
+  const n = 48;
+  const courbe = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1);
+    courbe[i] = vers > de ? de + (vers - de) * Math.sin((x * Math.PI) / 2) : vers + (de - vers) * Math.cos((x * Math.PI) / 2);
+  }
+  courbe[n - 1] = vers;
+  try {
+    g.setValueCurveAtTime(courbe, t + 0.005, duree);
+  } catch {
+    g.linearRampToValueAtTime(vers, t + duree);
+  }
+}
 
 /** Titre et style d'une piste (morceau du site ou fichier du membre). */
 export function infosPiste(cle: Piste, persos: Perso[]): { titre: string; style: string } {
@@ -139,6 +161,8 @@ type Lecture = {
   tours: number;
   /** Sélection : le passage au morceau suivant est prévu. */
   fini: boolean;
+  /** Morceau suivant de la suite (clé de la suite, rang), tiré au dernier tour. */
+  apres: { suite: string; rang: number } | null;
 };
 
 let ctx: AudioContext | null = null;
@@ -365,6 +389,22 @@ function charger(cle: Piste): Promise<AudioBuffer> {
   return p;
 }
 
+/** Rang du morceau qui suit dans la suite `s` (au hasard : un autre que l'actuel). */
+function rangApres(s: Suite): number {
+  const n = s.liste.length;
+  const rang = rangDe(s.cle);
+  if (!s.hasard) return (rang + 1) % n;
+  let r = rang;
+  while (r % n === rang % n) r = Math.floor(Math.random() * n);
+  return r;
+}
+
+/** Le morceau qui suivra `l` dans la suite `s`, tiré une seule fois. */
+function apresDe(l: Lecture, s: Suite): { suite: string; rang: number } {
+  if (l.apres?.suite !== s.cle) l.apres = { suite: s.cle, rang: rangApres(s) };
+  return l.apres;
+}
+
 function planifier() {
   if (!ctx || !lecture) return;
   const l = lecture;
@@ -372,12 +412,24 @@ function planifier() {
   while (l.prochain < ctx.currentTime + AVANCE) {
     // Sélection : après le nombre de tours voulu (une fois pour un fichier du membre), on enchaîne.
     const sp = suite(p);
-    if (sp && sp.liste.length > 1 && l.tours >= (estMorceau(l.cle) ? sp.tours : 1)) {
+    const voulus = estMorceau(l.cle) ? (sp?.tours ?? 1) : 1;
+    if (sp && sp.liste.length > 1 && l.tours >= voulus) {
       if (!l.fini) {
         l.fini = true;
-        const reste = Math.max(0, l.prochain - ctx.currentTime - 0.6);
+        // Le tour s'achève, la queue sonne encore : le suivant part de son début juste après.
+        const fin = l.prochain;
+        const apres = apresDe(l, sp);
+        void charger(sp.liste[apres.rang % sp.liste.length]).catch(() => {});
+        const reste = Math.max(0, fin - ctx.currentTime - 1.0);
         setTimeout(() => {
-          if (lecture === l) suivant();
+          if (lecture !== l) return;
+          if (suite(prefs())?.cle !== apres.suite) {
+            // La suite a changé entre-temps : le morceau continue.
+            l.fini = false;
+            return planifier();
+          }
+          retenirRang(apres.suite, apres.rang);
+          appliquer(true, fin + SOUFFLE);
         }, reste * 1000);
       }
       return;
@@ -393,16 +445,41 @@ function planifier() {
     l.sources.add(s);
     l.prochain += l.boucle;
     l.tours++;
+    // Dernier tour lancé : on choisit et on charge le morceau suivant pendant qu'il joue.
+    if (sp && sp.liste.length > 1 && l.tours >= voulus) {
+      const apres = apresDe(l, sp);
+      void charger(sp.liste[apres.rang % sp.liste.length]).catch(() => {});
+    }
   }
 }
 
-function arreter(l: Lecture, fondu = FONDU) {
+function arreter(l: Lecture, fondu = FONDU, fin?: number) {
   if (!ctx) return;
   const t = ctx.currentTime;
+  if (fin !== undefined && fin >= t) {
+    // Fin de tour dans une suite : rien de nouveau n'est lancé, la queue s'éteint d'elle-même.
+    positions.set(l.cle, 0);
+    l.gain.gain.cancelScheduledValues(t);
+    l.gain.gain.setValueAtTime(l.gain.gain.value, t);
+    l.gain.gain.setTargetAtTime(0, fin, 0.7);
+    setTimeout(
+      () => {
+        for (const s of l.sources) {
+          try {
+            s.stop();
+          } catch {
+            /* déjà arrêtée */
+          }
+        }
+        l.sources.clear();
+        l.gain.disconnect();
+      },
+      (fin - t + 4) * 1000,
+    );
+    return;
+  }
   positions.set(l.cle, (((t - l.origine) % l.boucle) + l.boucle) % l.boucle);
-  l.gain.gain.cancelScheduledValues(t);
-  l.gain.gain.setValueAtTime(l.gain.gain.value, t);
-  l.gain.gain.linearRampToValueAtTime(0, t + fondu);
+  fondre(l.gain.gain, 0, t, fondu);
   setTimeout(
     () => {
       for (const s of l.sources) {
@@ -419,7 +496,7 @@ function arreter(l: Lecture, fondu = FONDU) {
   );
 }
 
-async function demarrer(cle: Piste, depuisDebut = false) {
+async function demarrer(cle: Piste, depuisDebut = false, enchaine?: number) {
   const c = contexte();
   if (!c || !sourdineNoeud) return publier({ erreur: true });
   if (lecture?.cle === cle && !depuisDebut) {
@@ -444,12 +521,20 @@ async function demarrer(cle: Piste, depuisDebut = false) {
   }
   // Entre-temps : autre page, autre choix, musique coupée ?
   if (n !== demarrage || cible() !== cle || !sonore()) return;
-  if (lecture) arreter(lecture);
   const gain = c.createGain();
+  gain.gain.setValueAtTime(0, c.currentTime);
   gain.connect(sourdineNoeud);
-  const t = c.currentTime + 0.06;
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(1, t + FONDU);
+  let t = c.currentTime + 0.06;
+  if (enchaine !== undefined && enchaine - SOUFFLE > c.currentTime) {
+    // Enchaînement dans une suite : le morceau part de son début, sans fondu, à la fin du tour.
+    if (lecture) arreter(lecture, FONDU, enchaine - SOUFFLE);
+    t = Math.max(t, enchaine);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.02);
+  } else {
+    if (lecture) arreter(lecture);
+    fondre(gain.gain, 1, t, FONDU, 0);
+  }
   // Morceaux du site : boucle exacte (le fichier a une queue). Fichiers du membre : le morceau entier.
   const boucle = estMorceau(cle) ? MORCEAUX[cle].boucle : tampon.duration;
   const depart = depuisDebut ? 0 : Math.min(positions.get(cle) ?? 0, boucle - 0.5);
@@ -457,7 +542,7 @@ async function demarrer(cle: Piste, depuisDebut = false) {
   s.buffer = tampon;
   s.connect(gain);
   s.start(t, Math.max(0, depart));
-  const l: Lecture = { cle, gain, tampon, boucle, sources: new Set([s]), origine: t - depart, prochain: t - depart + boucle, tours: 1, fini: false };
+  const l: Lecture = { cle, gain, tampon, boucle, sources: new Set([s]), origine: t - depart, prochain: t - depart + boucle, tours: 1, fini: false, apres: null };
   s.onended = () => {
     l.sources.delete(s);
     s.disconnect();
@@ -486,15 +571,15 @@ function toutArreter() {
   publier({ joue: false, attente: false, chargement: false });
 }
 
-/** Rejoue le bon morceau après un changement (page, réglage, extrait). */
-function appliquer(depuisDebut = false) {
+/** Rejoue le bon morceau après un changement (page, réglage, extrait). `enchaine` : heure de départ, à la fin d'un tour. */
+function appliquer(depuisDebut = false, enchaine?: number) {
   const cle = cible();
   publier({ piste: cle, lieu: lieuCourant, evenement: evenementCourant, essai, rotation: (suite(prefs())?.liste.length ?? 0) > 1 });
   if (!sonore()) return;
   if (!cle) return toutArreter();
   const c = contexte();
   if (c && c.state !== "running" && !document.hidden) void c.resume().catch(() => {});
-  void demarrer(cle, depuisDebut);
+  void demarrer(cle, depuisDebut, enchaine);
 }
 
 /** La page indique son endroit (null : pas de musique ici) et l'événement affiché. */
@@ -548,13 +633,7 @@ export function refuserMusique() {
 export function suivant() {
   const s = suite(prefs());
   if (!s || s.liste.length < 2) return;
-  const n = s.liste.length;
-  const rang = rangDe(s.cle);
-  if (s.hasard) {
-    let r = rang;
-    while (r % n === rang % n) r = Math.floor(Math.random() * n);
-    retenirRang(s.cle, r);
-  } else retenirRang(s.cle, (rang + 1) % n);
+  retenirRang(s.cle, lecture ? apresDe(lecture, s).rang : rangApres(s));
   appliquer(true);
 }
 
