@@ -1,27 +1,43 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import Link from "@/components/Lien";
 import { SidIcon } from "@/components/icons/SidIcon";
-import { abonner, activerMusique, choisirLieu, etatMusique, etatServeur, infosPiste, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
+import { abonner, activerMusique, choisirLieu, etatMusique, etatServeur, infosPiste, morceauEvenement, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
 import type { Perso } from "@/lib/musique/perso";
-import { CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, ORDRE_GENRES, lieuPour, type Piste } from "@/lib/musique/pistes";
+import { CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, ORDRE_GENRES, estEvenement, lieuPour, nomEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
 
 /** État du lecteur, pour l'interface. */
 export function useMusique() {
   return useSyncExternalStore(abonner, etatMusique, etatServeur);
 }
 
-/** Indique au lecteur l'endroit de la page (dans la mise en page du Dossier Central). `noel` : null tant que le décor n'est pas connu. */
-export function MusiqueDirecteur({ noel }: { noel: boolean | null }) {
+function abonnerTheme(f: () => void) {
+  const mo = new MutationObserver(f);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => mo.disconnect();
+}
+const themeAffiche = (): Evenement | null => {
+  const t = document.documentElement.dataset.theme;
+  return estEvenement(t) ? t : null;
+};
+
+/** L'événement affiché sur le site (thème du fond, posé par FondThemeSync et l'élection). */
+export function useEvenementAffiche(): Evenement | null {
+  return useSyncExternalStore(abonnerTheme, themeAffiche, () => null);
+}
+
+/** Indique au lecteur l'endroit de la page et l'événement affiché. `pret` : faux tant que le décor n'est pas connu. */
+export function MusiqueDirecteur({ pret }: { pret: boolean }) {
   const chemin = usePathname() ?? "/dashboard";
   const { prefs } = useMusique();
-  const lieu = noel === null ? null : lieuPour(chemin, noel && prefs.fetes);
+  const evenement = useEvenementAffiche();
+  const lieu = pret ? lieuPour(chemin, prefs.fetes ? evenement : null) : null;
   useEffect(() => {
-    if (lieu) choisirLieu(lieu);
-  }, [lieu]);
+    if (lieu) choisirLieu(lieu, evenement);
+  }, [lieu, evenement]);
   useEffect(() => () => choisirLieu(null), []);
   return null;
 }
@@ -75,6 +91,19 @@ export function MusiqueBouton() {
   const [ouvert, setOuvert] = useState(false);
   const racine = useRef<HTMLSpanElement>(null);
   const panneau = useId();
+  const boite = useRef<HTMLDivElement>(null);
+
+  // Le panneau ne dépasse jamais le bas de l'écran (petits téléphones, texte agrandi).
+  useLayoutEffect(() => {
+    if (!ouvert) return;
+    const ajuste = () => {
+      const el = boite.current;
+      if (el) el.style.maxHeight = `${Math.max(180, window.innerHeight - el.getBoundingClientRect().top - 12)}px`;
+    };
+    ajuste();
+    window.addEventListener("resize", ajuste);
+    return () => window.removeEventListener("resize", ajuste);
+  }, [ouvert]);
 
   useEffect(() => {
     if (prefs.choisi) return setInvite(false);
@@ -106,7 +135,8 @@ export function MusiqueBouton() {
   const infos = e.piste ? infosPiste(e.piste, e.persos) : null;
   const titre = infos?.titre ?? null;
   const bulle = !allume ? "Musique coupée" : e.erreur ? "Musique indisponible" : e.chargement ? "Musique : chargement…" : `Musique : ${titre ?? "…"}`;
-  const ici = e.lieu ?? "central";
+  const fete = e.lieu === "fetes" && e.evenement ? e.evenement : null;
+  const ici = e.lieu && e.lieu !== "fetes" ? e.lieu : "central";
 
   return (
     <span ref={racine} className="relative shrink-0">
@@ -140,7 +170,7 @@ export function MusiqueBouton() {
       </button>
 
       {ouvert && (
-        <div id={panneau} role="dialog" aria-label="Musique" className="musique-panneau">
+        <div ref={boite} id={panneau} role="dialog" aria-label="Musique" className="musique-panneau">
           <div className="flex items-center justify-between gap-3">
             <p className="font-display text-lg uppercase leading-none tracking-wide text-ink">Musique</p>
             <label className="musique-interrupteur" title={allume ? "Couper la musique" : "Mettre la musique"}>
@@ -151,13 +181,20 @@ export function MusiqueBouton() {
 
           <div className="mt-3 rounded-lg bg-ink/5 px-3 py-2">
             <p className="font-mono text-[11px] text-ink/70">
-              {!allume ? "Coupée" : e.attente ? "Démarre au prochain clic" : e.chargement ? "Chargement…" : prefs.mode === "liste" ? "Ma sélection" : prefs.mode === "un" ? "Toujours le même" : LIEUX[ici].nom}
+              {!allume ? "Coupée" : e.attente ? "Démarre au prochain clic" : e.chargement ? "Chargement…" : fete ? nomEvenement(fete) : prefs.mode === "liste" ? "Ma sélection" : prefs.mode === "un" ? "Toujours le même" : LIEUX[ici].nom}
             </p>
             <p className="truncate font-body text-base font-extrabold text-ink">{titre ?? "—"}</p>
             {infos && <p className="truncate font-body text-xs text-ink/75">{infos.style}</p>}
           </div>
 
-          {prefs.mode === "liste" ? (
+          {fete ? (
+            <label className="mt-2 block">
+              <span className="font-body text-xs font-semibold text-ink/80">Pendant l&apos;événement ({nomEvenement(fete)})</span>
+              <select className="musique-choix mt-1 w-full" value={morceauEvenement(prefs, fete)} onChange={(ev) => reglerMusique({ evenements: { [fete]: ev.target.value as Piste } })}>
+                <OptionsPistes persos={e.persos} avecStyle />
+              </select>
+            </label>
+          ) : prefs.mode === "liste" ? (
             <button type="button" onClick={suivant} disabled={!allume || prefs.liste.length < 2} className="musique-action mt-2 w-full">
               Morceau suivant
             </button>
@@ -193,6 +230,16 @@ export function MusiqueBouton() {
             <span className="w-9 text-right font-mono text-xs text-ink/75">{Math.round(prefs.volume * 100)}</span>
           </label>
 
+          {e.evenement && (
+            <label className="musique-priorite mt-3">
+              <input type="checkbox" checked={prefs.fetes} onChange={(ev) => reglerMusique({ fetes: ev.target.checked })} />
+              <span>
+                Musique de l&apos;événement en priorité
+                <span className="block font-normal text-ink/70">{nomEvenement(e.evenement)}, sauf mini-jeux et récap</span>
+              </span>
+            </label>
+          )}
+
           <div role="radiogroup" aria-label="Façon de choisir" className="mt-3 grid grid-cols-3 gap-1">
             {MODES.map((m) => (
               <button
@@ -218,7 +265,7 @@ export function MusiqueBouton() {
       {invite && !prefs.choisi && !ouvert && (
         <span role="group" aria-label="Musique du site" className="musique-invite">
           <span className="block font-body text-sm font-bold text-ink">Le S.I.D. a sa musique.</span>
-          <span className="mt-0.5 block font-body text-xs text-ink/75">{CLES_MORCEAUX.length} morceaux composés pour lui, du jazz feutré à la bande originale de bataille.</span>
+          <span className="mt-0.5 block font-body text-xs text-ink/75">{CLES_MORCEAUX.length} morceaux composés pour lui, dont un pour chaque événement.</span>
           <span className="mt-2 flex gap-2">
             <button type="button" onClick={() => activerMusique(true)} className="rounded-md bg-ink px-3 py-1.5 font-body text-xs font-bold text-paper hover:bg-red">
               Écouter

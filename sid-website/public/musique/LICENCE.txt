@@ -1,6 +1,8 @@
 Musiques du S.I.D. : Filature, Planque, Bossa du quai, Brume, Veillée,
 Boîte à neige, Salle de jeux, Poursuite, Déclassifié, Infiltration, Néon,
-Compte à rebours, Dernier assaut, Chambre forte.
+Compte à rebours, Dernier assaut, Chambre forte, Roseraie, Brasombre,
+Farce sous-marine, Les cloches reviennent, Brin de muguet, Scène ouverte,
+Défilé, Bal du manoir, Bleuets, Proclamation.
 
 Compositions originales écrites pour le S.I.D. et rendues par le
 synthétiseur de scripts/musique (aucun échantillon ni enregistrement tiers).

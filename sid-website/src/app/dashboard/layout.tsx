@@ -398,7 +398,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
     {profile && <TrollLayer nickname={profile.nickname} />}
     <GardeBoutons />
-    {profile && <MusiqueDirecteur noel={decor ? !!decor.noel : null} />}
+    {profile && <MusiqueDirecteur pret={decor !== null} />}
     {profile && fresh && <PresenceTracker />}
     {profile && fresh && (
       <AfterIdle>

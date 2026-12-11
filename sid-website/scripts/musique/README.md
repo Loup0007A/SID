@@ -1,6 +1,6 @@
 # Musiques du S.I.D.
 
-Quatorze boucles originales, écrites note par note et calculées ici (aucun échantillon) :
+Vingt-quatre boucles originales, écrites note par note et calculées ici (aucun échantillon) :
 
 | Morceau | Clé | Style |
 | --- | --- | --- |
@@ -19,6 +19,23 @@ Quatorze boucles originales, écrites note par note et calculées ici (aucun éc
 | Dernier assaut | `assaut` | bataille, tambours et chœur, ré mineur, 144 bpm |
 | Chambre forte | `chambre-forte` | lent et lourd, cuivres saturés, do mineur, 70 bpm |
 
+Un morceau par événement (`evenements.py`, Lot 116) :
+
+| Événement | Morceau | Clé | Style |
+| --- | --- | --- | --- |
+| Saint-Valentin | Roseraie | `roseraie` | ballade, ré bémol majeur, 72 bpm |
+| Grande Chasse | Brasombre | `brasombre` | chasse épique en 6/8, sol mineur |
+| Poisson d'avril | Farce sous-marine | `farce` | xylophone, bulles, fa majeur, 112 bpm |
+| Pâques | Les cloches reviennent | `cloches` | pastoral, ré majeur, 92 bpm |
+| 1er mai | Brin de muguet | `muguet` | valse lente, la majeur, 108 bpm |
+| Fête de la musique | Scène ouverte | `scene` | funk, mi dorien, 116 bpm |
+| 14 juillet | Défilé | `defile` | fanfare, si bémol majeur, 116 bpm |
+| Halloween | Bal du manoir | `manoir` | valse macabre, si mineur, 144 bpm |
+| 11 novembre | Bleuets | `bleuets` | recueilli, fa mineur, 66 bpm |
+| Élection | Proclamation | `proclamation` | apparat, ré majeur, 92 bpm |
+
+Noël garde Veillée ; l'élection prise par la force joue Dernier assaut.
+
 Domaine public (CC0), voir `public/musique/LICENCE.txt`.
 
 ## Refaire les fichiers
@@ -31,8 +48,8 @@ python3 rendre.py veillee              # un seul
 python3 rendre.py --apercu /tmp/ecoute # écrit aussi deux tours enchaînés, comme sur le site
 ```
 
-- `synthe.py` : instruments (piano électrique, vibraphone, célesta, cordes pincées, cuivres, chœur, supersaw, 8 bits, batterie, montées et impacts…), effets, mastering.
-- `morceaux.py` : les partitions. `verifie()` signale une note longue ou sur un temps fort qui sort de l'accord.
+- `synthe.py` : instruments (piano électrique, vibraphone, célesta, cordes pincées, cuivres, chœur, supersaw, cor, xylophone, clavecin, orgue à tuyaux, thérémine, cloches, 8 bits, batterie, montées et impacts…), effets, mastering.
+- `morceaux.py` et `evenements.py` : les partitions. `verifie()` signale une note longue ou sur un temps fort qui sort de l'accord.
 - Après une modification, augmenter `VERSION` dans `rendre.py` et les noms de fichiers dans `src/lib/musique/pistes.ts` (les fichiers sont gardés un an en cache).
 
 Chaque fichier contient la boucle puis sa queue (réverbération) ; le lecteur du site (`src/lib/musique/moteur.ts`) le relance toutes les `boucle` secondes et la queue recouvre la reprise.

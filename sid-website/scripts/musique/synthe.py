@@ -743,3 +743,136 @@ def pompe(st: np.ndarray, bpm: float, profondeur: float = 0.6) -> np.ndarray:
     phase_ = (t * bpm / 60) % 1.0
     g = 1 - profondeur * np.exp(-phase_ * 9)
     return st * g
+
+
+# ---------------------------------------------------------------------------
+# Instruments ajoutés au Lot 116 (musiques des événements).
+# ---------------------------------------------------------------------------
+
+
+def xylophone(f: float, duree: float = 0.5, vel: float = 0.7) -> np.ndarray:
+    """Lame de bois frappée : sec, l'harmonique accordée à la douzième."""
+    n = ech(1.2)
+    t = temps(n)
+    y = np.sin(TAU * f * t) * np.exp(-9 * t)
+    y += 0.35 * np.sin(TAU * 3.0 * f * t + 0.3) * np.exp(-16 * t)
+    y += 0.08 * np.sin(TAU * 6.1 * f * t + 1.0) * np.exp(-30 * t)
+    choc = passe_bande(_bruit(n, int(f) + 21), 1500, 7000) * np.exp(-t * 500) * 0.25
+    return fondu((y + choc) * (0.3 + 0.7 * vel), 0.0004, 1.0, 0.2)
+
+
+def cloche(f: float, vel: float = 0.7, duree: float = 6.0) -> np.ndarray:
+    """Cloche d'église : bourdon, tierce mineure, quinte, nominale ; longue résonance."""
+    n = ech(duree)
+    t = temps(n)
+    y = np.zeros(n)
+    for r, a, d in [(0.5, 0.5, 0.5), (1.0, 0.8, 0.9), (1.183, 0.55, 1.1), (1.506, 0.3, 1.3), (2.0, 0.6, 1.6), (2.514, 0.2, 2.4), (2.662, 0.18, 2.6), (3.011, 0.15, 3.2), (4.166, 0.1, 4.5)]:
+        y += a * np.sin(TAU * f * r * t + r) * np.exp(-d * t)
+    frappe = passe_bande(_bruit(n, int(f) + 23), 800, 6000) * np.exp(-t * 120) * 0.3
+    return fondu((y / 2.5 + frappe) * vel, 0.001, duree - 1.0, 1.0)
+
+
+def cor(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Cor : cuivre rond, pavillon tourné vers l'arrière."""
+    y = cuivre(f, duree, vel * 0.9)
+    return passe_bas(y, min(2.4 * f + 400, 2600), 2)
+
+
+def bulle(vel: float = 0.5, graine: int = 24) -> np.ndarray:
+    """Bulle qui remonte : un sinus qui grimpe vite."""
+    rng = np.random.default_rng(graine)
+    f0 = rng.uniform(350, 900)
+    n = ech(0.09)
+    t = temps(n)
+    fr = f0 * (1 + 2.2 * t / 0.09)
+    y = np.sin(TAU * np.cumsum(fr) / SR) * np.exp(-t * 40) * np.minimum(1, t / 0.003)
+    return y * vel
+
+
+def sifflet(f1: float, f2: float, duree: float, vel: float = 0.5) -> np.ndarray:
+    """Sifflet à coulisse : glissando entre deux hauteurs, avec un peu de souffle."""
+    n = ech(duree)
+    t = temps(n)
+    x = np.clip(t / duree, 0, 1)
+    fr = f1 * (f2 / f1) ** (x * x * (3 - 2 * x))
+    fr = fr * (1 + 0.006 * np.sin(TAU * 7 * t))
+    y = np.sin(TAU * np.cumsum(fr) / SR) + 0.06 * np.sin(TAU * 2 * np.cumsum(fr) / SR)
+    y += passe_bande(_bruit(n, 25), 1500, 6000) * 0.05
+    return fondu(y * vel, 0.03, duree - 0.08, 0.08)
+
+
+def grand_orgue(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Orgue à tuyaux : jeux de 16, 8, 4, 2 2/3 et 2 pieds, petit « chiff » à l'attaque."""
+    rel = 0.25
+    n = ech(duree + rel)
+    t = temps(n)
+    y = np.zeros(n)
+    for k, a in [(0.5, 0.5), (1, 1.0), (2, 0.6), (3, 0.3), (4, 0.3), (6, 0.12), (8, 0.1)]:
+        fk = f * k
+        if fk > 9000:
+            continue
+        for desac in (-1.5, 1.5):
+            y += a * np.sin(TAU * fk * (1 + desac / 1200 / k) * t + k)
+    chiff = passe_bande(_bruit(n, int(f) + 27), f * 2, min(f * 8, 12000)) * np.exp(-t * 25) * 0.4
+    return fondu((y / 5.0 + chiff) * vel, 0.035, duree, rel)
+
+
+def theremine(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
+    """Thérémine : sinus glissé, vibrato large."""
+    rel = 0.2
+    n = ech(duree + rel)
+    t = temps(n)
+    fr = vibrato(f, n, vitesse=6.0, cents=28, retard=0.1) * (1 - 0.03 * np.exp(-t * 18))
+    ph = np.cumsum(fr / SR)
+    y = np.sin(TAU * ph) + 0.15 * np.sin(TAU * 2 * ph) + 0.05 * np.sin(TAU * 3 * ph)
+    return fondu(y * vel, 0.12, duree, rel)
+
+
+def clavecin(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    """Clavecin : corde pincée très près du chevalet, claire et nerveuse."""
+    y = pincee(f, duree, vel, brillance=1.8, amorti=1.3, position=0.09, tenue_max=2.5)
+    n = y.shape[0]
+    plectre = passe_haut(_bruit(n, int(f) + 29), 3000) * np.exp(-temps(n) * 300) * 0.08
+    return y + plectre
+
+
+def oiseau(vel: float = 0.4, graine: int = 30) -> np.ndarray:
+    """Chant d'oiseau : deux à quatre syllabes qui glissent."""
+    rng = np.random.default_rng(graine)
+    syll = int(rng.integers(2, 5))
+    morceaux = []
+    for _ in range(syll):
+        d = rng.uniform(0.05, 0.11)
+        n = ech(d)
+        t = temps(n)
+        f0, f1 = rng.uniform(2600, 4200), rng.uniform(3000, 5200)
+        fr = f0 + (f1 - f0) * t / d
+        y = np.sin(TAU * np.cumsum(fr) / SR) * np.sin(np.pi * t / d) ** 2
+        morceaux += [y, np.zeros(ech(rng.uniform(0.03, 0.08)))]
+    return np.concatenate(morceaux) * vel
+
+
+def feu_artifice(vel: float = 0.5, graine: int = 31) -> np.ndarray:
+    """Fusée lointaine : sifflement qui monte, éclatement sourd, crépitements. Rend (2, n)."""
+    rng = np.random.default_rng(graine)
+    monte = 0.9
+    n = ech(monte + 3.0)
+    t = temps(n)
+    st = np.zeros((2, n))
+    nm = ech(monte)
+    tm = temps(nm)
+    fr = 900 + 1800 * tm / monte
+    sif = np.sin(TAU * np.cumsum(fr) / SR) * (tm / monte) * 0.12
+    sif += passe_bande(_bruit(nm, graine), 2000, 6000) * (tm / monte) * 0.05
+    st[:, :nm] += sif
+    te = t[nm:] - t[nm]
+    boum = passe_bas(_bruit(n - nm, graine + 1), 400) * np.exp(-te * 4) * 1.4
+    st[:, nm:] += boum
+    for _ in range(40):
+        i = nm + ech(0.15 + rng.exponential(0.5))
+        if i + 400 < n:
+            c = passe_haut(_bruit(400, int(rng.integers(1e6))), 3000) * np.exp(-np.arange(400) / 40) * rng.uniform(0.05, 0.2)
+            cote = rng.uniform()
+            st[0, i : i + 400] += c * cote
+            st[1, i : i + 400] += c * (1 - cote)
+    return st * vel

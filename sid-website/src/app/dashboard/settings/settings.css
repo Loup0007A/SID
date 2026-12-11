@@ -340,3 +340,5 @@ section + section > .son-genre { margin-top: 1.1rem; }
 .son-bouton.danger { background: #c8261f; border-color: #c8261f; color: #fff; }
 .son-erreurs { padding: 0.6rem 0.8rem; border-radius: 12px; border: 2px solid #c8261f; font-size: 0.85rem; font-weight: 600; }
 .son-erreurs li + li { margin-top: 0.25rem; }
+/* Son, Lot 116 : événement en cours */
+.son-en-cours { border-color: rgb(var(--encre)); background: rgb(var(--accent-2) / 0.35); }

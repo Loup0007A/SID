@@ -4,7 +4,10 @@
  * suivie de sa queue ; `boucle` est la durée exacte de la boucle (mesures ×
  * temps × 60 / tempo), le lecteur relance le fichier à ce rythme.
  * S'y ajoutent les morceaux du membre (« perso:<id> »), gardés sur son appareil.
+ * Chaque événement a son morceau, joué en priorité pendant qu'il est affiché
+ * (Lot 116) ; tous restent au choix toute l'année.
  */
+import { EVENTS, EVENT_ORDER, type EventKey } from "@/lib/events";
 
 export type Genre = "ambiance" | "fetes" | "jeux" | "tension";
 
@@ -12,7 +15,7 @@ export const GENRES: Record<Genre, string> = {
   ambiance: "Ambiances",
   tension: "Tension, façon bande originale",
   jeux: "Jeux",
-  fetes: "Fêtes",
+  fetes: "Événements",
 };
 export const ORDRE_GENRES: Genre[] = ["ambiance", "tension", "jeux", "fetes"];
 
@@ -30,9 +33,20 @@ export type CleMorceau =
   | "salle-de-jeux"
   | "poursuite"
   | "veillee"
-  | "neige";
+  | "neige"
+  | "roseraie"
+  | "brasombre"
+  | "farce"
+  | "cloches"
+  | "muguet"
+  | "scene"
+  | "defile"
+  | "manoir"
+  | "bleuets"
+  | "proclamation";
 
-export type Morceau = { titre: string; style: string; genre: Genre; fichier: string; boucle: number };
+/** `evenement` : l'événement pour lequel le morceau a été écrit. */
+export type Morceau = { titre: string; style: string; genre: Genre; fichier: string; boucle: number; evenement?: string };
 
 /** Dans l'ordre d'affichage. */
 export const MORCEAUX: Record<CleMorceau, Morceau> = {
@@ -48,8 +62,18 @@ export const MORCEAUX: Record<CleMorceau, Morceau> = {
   declassifie: { titre: "Déclassifié", style: "Cinéma, cordes et tambours", genre: "tension", fichier: "/musique/declassifie.v1.mp3", boucle: (16 * 4 * 60) / 100 },
   "salle-de-jeux": { titre: "Salle de jeux", style: "8 bits adouci, joyeux", genre: "jeux", fichier: "/musique/salle-de-jeux.v1.mp3", boucle: (16 * 4 * 60) / 124 },
   poursuite: { titre: "Poursuite", style: "Action d'espionnage, guitare et cuivres", genre: "jeux", fichier: "/musique/poursuite.v1.mp3", boucle: (16 * 4 * 60) / 148 },
-  veillee: { titre: "Veillée", style: "Valse de Noël, célesta et grelots", genre: "fetes", fichier: "/musique/veillee.v1.mp3", boucle: (32 * 3 * 60) / 138 },
-  neige: { titre: "Boîte à neige", style: "Berceuse de Noël, boîte à musique", genre: "fetes", fichier: "/musique/neige.v1.mp3", boucle: (16 * 6 * 60) / 180 },
+  roseraie: { titre: "Roseraie", style: "Ballade, flûte et piano électrique", genre: "fetes", evenement: "Saint-Valentin", fichier: "/musique/roseraie.v1.mp3", boucle: (12 * 4 * 60) / 72 },
+  brasombre: { titre: "Brasombre", style: "Chasse épique : cors, galop, tambours", genre: "fetes", evenement: "Grande Chasse", fichier: "/musique/brasombre.v1.mp3", boucle: (24 * 6 * 60) / 264 },
+  farce: { titre: "Farce sous-marine", style: "Xylophone, bulles et sifflet à coulisse", genre: "fetes", evenement: "Poisson d'avril", fichier: "/musique/farce.v1.mp3", boucle: (16 * 4 * 60) / 112 },
+  cloches: { titre: "Les cloches reviennent", style: "Printemps : harpe, flûte, cloches et oiseaux", genre: "fetes", evenement: "Pâques", fichier: "/musique/cloches.v1.mp3", boucle: (16 * 4 * 60) / 92 },
+  muguet: { titre: "Brin de muguet", style: "Valse lente, guitare et clochettes", genre: "fetes", evenement: "1er mai", fichier: "/musique/muguet.v1.mp3", boucle: (24 * 3 * 60) / 108 },
+  scene: { titre: "Scène ouverte", style: "Funk : basse, guitare, cuivres", genre: "fetes", evenement: "Fête de la musique", fichier: "/musique/scene.v1.mp3", boucle: (16 * 4 * 60) / 116 },
+  defile: { titre: "Défilé", style: "Fanfare, tambours et feux d'artifice", genre: "fetes", evenement: "14 juillet", fichier: "/musique/defile.v1.mp3", boucle: (16 * 4 * 60) / 116 },
+  manoir: { titre: "Bal du manoir", style: "Valse macabre : xylophone, clavecin, thérémine", genre: "fetes", evenement: "Halloween", fichier: "/musique/manoir.v1.mp3", boucle: (32 * 3 * 60) / 144 },
+  bleuets: { titre: "Bleuets", style: "Recueilli : cor, cordes, sonnerie lointaine", genre: "fetes", evenement: "11 novembre", fichier: "/musique/bleuets.v1.mp3", boucle: (12 * 4 * 60) / 66 },
+  veillee: { titre: "Veillée", style: "Valse de Noël, célesta et grelots", genre: "fetes", evenement: "Noël", fichier: "/musique/veillee.v1.mp3", boucle: (32 * 3 * 60) / 138 },
+  neige: { titre: "Boîte à neige", style: "Berceuse de Noël, boîte à musique", genre: "fetes", evenement: "Noël", fichier: "/musique/neige.v1.mp3", boucle: (16 * 6 * 60) / 180 },
+  proclamation: { titre: "Proclamation", style: "Apparat : trompettes, orgue, timbales", genre: "fetes", evenement: "Élection", fichier: "/musique/proclamation.v1.mp3", boucle: (16 * 4 * 60) / 92 },
 };
 
 export const CLES_MORCEAUX = Object.keys(MORCEAUX) as CleMorceau[];
@@ -60,23 +84,53 @@ export type Piste = CleMorceau | `perso:${string}`;
 export const estPerso = (v: unknown): v is `perso:${string}` => typeof v === "string" && v.startsWith("perso:") && v.length > 6;
 export const estPiste = (v: unknown): v is Piste => estMorceau(v) || estPerso(v);
 
-export type Lieu = "central" | "missions" | "fetes" | "jeux" | "recap";
+/** L'événement affiché (html[data-theme]) ; l'élection prise par la force a sa variante. */
+export type Evenement = EventKey | "election_force";
 
-export const LIEUX: Record<Lieu, { nom: string; aide: string; defaut: CleMorceau }> = {
+/** Le morceau de chaque événement, par défaut. */
+export const MUSIQUE_EVENEMENT: Record<Evenement, CleMorceau> = {
+  saint_valentin: "roseraie",
+  grande_chasse: "brasombre",
+  poisson_avril: "farce",
+  paques: "cloches",
+  premier_mai: "muguet",
+  fete_musique: "scene",
+  quatorze_juillet: "defile",
+  halloween: "manoir",
+  armistice: "bleuets",
+  noel: "veillee",
+  election: "proclamation",
+  election_force: "assaut",
+};
+
+export const estEvenement = (v: unknown): v is Evenement => typeof v === "string" && v in MUSIQUE_EVENEMENT;
+export const nomEvenement = (e: Evenement) => (e === "election_force" ? "Élection par la force" : EVENTS[e].name);
+export const periodeEvenement = (e: Evenement) => (e === "election" || e === "election_force" ? "pendant l'élection" : EVENTS[e].period);
+/** Dans l'ordre de l'année ; la variante « par la force » n'est montrée que pendant qu'elle est affichée. */
+export const ORDRE_EVENEMENTS: Evenement[] = EVENT_ORDER;
+
+/** « fetes » : un événement est affiché et sa musique passe en priorité. */
+export type Lieu = "central" | "missions" | "fetes" | "jeux" | "recap";
+export type LieuChoix = Exclude<Lieu, "fetes">;
+
+export const LIEUX: Record<LieuChoix, { nom: string; aide: string; defaut: CleMorceau }> = {
   central: { nom: "Dossier Central", aide: "Toutes les pages, en temps normal", defaut: "filature" },
   missions: { nom: "Missions et carte", aide: "Missions, carte du monde", defaut: "infiltration" },
-  fetes: { nom: "Pendant les fêtes", aide: "Tout le site quand Noël est affiché, et le calendrier de l'avent", defaut: "veillee" },
   jeux: { nom: "Mini-jeux", aide: "Roue, défis, simulations, calendrier hors Noël", defaut: "salle-de-jeux" },
   recap: { nom: "Récap de l'année", aide: "Le dossier déclassifié", defaut: "declassifie" },
 };
 
-export const CLES_LIEUX = Object.keys(LIEUX) as Lieu[];
+export const CLES_LIEUX = Object.keys(LIEUX) as LieuChoix[];
 
-/** L'endroit d'une page ; `noel` : Noël affiché et musique des fêtes acceptée. */
-export function lieuPour(chemin: string, noel: boolean): Lieu {
+/**
+ * L'endroit d'une page. `evenement` : l'événement affiché, si sa musique passe
+ * en priorité ; il l'emporte partout sauf dans les mini-jeux et le récap.
+ */
+export function lieuPour(chemin: string, evenement: Evenement | null): Lieu {
   if (chemin.startsWith("/dashboard/recap")) return "recap";
-  if (chemin.startsWith("/dashboard/avent")) return noel ? "fetes" : "jeux";
+  if (chemin.startsWith("/dashboard/avent")) return evenement === "noel" ? "fetes" : "jeux";
   if (/^\/dashboard\/(defis|roue|simulations)(\/|$)/.test(chemin)) return "jeux";
+  if (evenement) return "fetes";
   if (/^\/dashboard\/(quests|map)(\/|$)/.test(chemin)) return "missions";
-  return noel ? "fetes" : "central";
+  return "central";
 }

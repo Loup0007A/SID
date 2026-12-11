@@ -1,6 +1,6 @@
 "use client";
 
-import { CLES_LIEUX, LIEUX, MORCEAUX, estMorceau, estPerso, estPiste, type Lieu, type Piste } from "./pistes";
+import { CLES_LIEUX, LIEUX, MORCEAUX, MUSIQUE_EVENEMENT, estEvenement, estMorceau, estPerso, estPiste, type Evenement, type Lieu, type LieuChoix, type Piste } from "./pistes";
 import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from "./perso";
 
 /**
@@ -9,6 +9,8 @@ import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from
  *   secondes, sa queue recouvre le début de la reprise ;
  * - trois façons de choisir : selon l'endroit (un morceau par endroit),
  *   toujours le même, ou une sélection jouée à la suite ou au hasard ;
+ * - pendant un événement, son morceau passe avant (sauf mini-jeux et récap),
+ *   tant que le membre le veut (`fetes`) ;
  * - les morceaux du membre (fichiers de son appareil) se choisissent comme
  *   les autres et ne quittent pas le navigateur ;
  * - fondu enchaîné entre deux morceaux, chacun reprend là où on l'avait
@@ -25,10 +27,12 @@ export type PrefsMusique = {
   active: boolean;
   /** 0..1 */
   volume: number;
-  /** Pendant Noël, l'endroit « fêtes » remplace le Dossier Central. */
+  /** Pendant un événement, son morceau passe en priorité. */
   fetes: boolean;
   mode: Mode;
-  lieux: Record<Lieu, Piste>;
+  lieux: Record<LieuChoix, Piste>;
+  /** Morceau choisi pour un événement (sinon le sien). */
+  evenements: Partial<Record<Evenement, Piste>>;
   unique: Piste;
   liste: Piste[];
   hasard: boolean;
@@ -44,6 +48,8 @@ export type EtatMusique = {
   piste: Piste | null;
   /** Endroit de la page affichée. */
   lieu: Lieu | null;
+  /** Événement affiché sur le site (même si sa musique ne passe pas). */
+  evenement: Evenement | null;
   /** Extrait écouté depuis les réglages. */
   essai: Piste | null;
   /** Les fichiers du membre sur cet appareil. */
@@ -57,13 +63,14 @@ export type EtatMusique = {
 };
 
 const CLE = "sid-musique-v1";
-const LIEUX_DEFAUT = Object.fromEntries(CLES_LIEUX.map((l) => [l, LIEUX[l].defaut])) as Record<Lieu, Piste>;
+const LIEUX_DEFAUT = Object.fromEntries(CLES_LIEUX.map((l) => [l, LIEUX[l].defaut])) as Record<LieuChoix, Piste>;
 export const PREFS_DEFAUT: PrefsMusique = {
   active: false,
   volume: 0.5,
   fetes: true,
   mode: "page",
   lieux: LIEUX_DEFAUT,
+  evenements: {},
   unique: "filature",
   liste: ["filature", "planque", "bossa", "brume"],
   hasard: false,
@@ -82,10 +89,17 @@ export function infosPiste(cle: Piste, persos: Perso[]): { titre: string; style:
 
 function lirePrefs(): PrefsMusique {
   try {
-    const brut = JSON.parse(localStorage.getItem(CLE) ?? "null") as (Partial<PrefsMusique> & { morceau?: string }) | null;
+    const brut = JSON.parse(localStorage.getItem(CLE) ?? "null") as (Partial<Omit<PrefsMusique, "lieux">> & { morceau?: string; lieux?: Partial<Record<Lieu, unknown>> }) | null;
     if (!brut || typeof brut !== "object") return { ...PREFS_DEFAUT };
-    const p: PrefsMusique = { ...PREFS_DEFAUT, ...brut, lieux: { ...LIEUX_DEFAUT } };
-    for (const l of CLES_LIEUX) if (estPiste(brut.lieux?.[l])) p.lieux[l] = brut.lieux[l];
+    const p: PrefsMusique = { ...PREFS_DEFAUT, ...brut, lieux: { ...LIEUX_DEFAUT }, evenements: {} };
+    for (const l of CLES_LIEUX) {
+      const k = brut.lieux?.[l];
+      if (estPiste(k)) p.lieux[l] = k;
+    }
+    for (const [e, k] of Object.entries(brut.evenements ?? {})) if (estEvenement(e) && estPiste(k)) p.evenements[e] = k;
+    // Lots 113-115 : le morceau « des fêtes » choisi devient celui de Noël.
+    const fetes = brut.lieux?.fetes;
+    if (estPiste(fetes) && fetes !== MUSIQUE_EVENEMENT.noel && !p.evenements.noel) p.evenements.noel = fetes;
     // Lot 113 : « morceau » imposé devient le mode « toujours le même ».
     if (estMorceau(brut.morceau) && !brut.mode) {
       p.mode = "un";
@@ -130,6 +144,7 @@ let maitre: GainNode | null = null;
 let sourdineNoeud: GainNode | null = null;
 let lecture: Lecture | null = null;
 let lieuCourant: Lieu | null = null;
+let evenementCourant: Evenement | null = null;
 let essai: Piste | null = null;
 let minuteur: ReturnType<typeof setInterval> | null = null;
 let ecouteGestes = false;
@@ -158,7 +173,7 @@ function retenirRang(r: number) {
   }
 }
 
-let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
+let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, evenement: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
 let prefsLues = false;
 
 function publier(patch: Partial<EtatMusique>) {
@@ -198,7 +213,7 @@ export function etatMusique(): EtatMusique {
   return etat;
 }
 
-const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
+const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, evenement: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
 export const etatServeur = () => ETAT_SERVEUR;
 
 /** Volume perçu : courbe quadratique, plafonnée pour rester une musique de fond. */
@@ -213,18 +228,27 @@ function selection(p: PrefsMusique): Piste[] {
   return l.length ? l : [jouable(p.lieux.central) ? p.lieux.central : LIEUX.central.defaut];
 }
 
+/** Le morceau d'un événement : celui choisi par le membre, sinon le sien. */
+export function morceauEvenement(p: PrefsMusique, e: Evenement): Piste {
+  const k = p.evenements[e];
+  return k && jouable(k) ? k : MUSIQUE_EVENEMENT[e];
+}
+
 /** Le morceau à jouer maintenant. */
 function cible(): Piste | null {
   if (essai) return essai;
   if (!lieuCourant) return null;
   const p = prefs();
-  if (p.mode === "un") return jouable(p.unique) ? p.unique : LIEUX[lieuCourant].defaut;
+  // Événement en priorité, quelle que soit la façon de choisir.
+  if (lieuCourant === "fetes") return evenementCourant ? morceauEvenement(p, evenementCourant) : p.lieux.central;
+  const repli = LIEUX[lieuCourant].defaut;
+  if (p.mode === "un") return jouable(p.unique) ? p.unique : repli;
   if (p.mode === "liste") {
     const l = selection(p);
     return l[rang % l.length];
   }
   const k = p.lieux[lieuCourant];
-  return jouable(k) ? k : LIEUX[lieuCourant].defaut;
+  return jouable(k) ? k : repli;
 }
 
 function contexte(): AudioContext | null {
@@ -436,7 +460,7 @@ function toutArreter() {
 /** Rejoue le bon morceau après un changement (page, réglage, extrait). */
 function appliquer(depuisDebut = false) {
   const cle = cible();
-  publier({ piste: cle, lieu: lieuCourant, essai });
+  publier({ piste: cle, lieu: lieuCourant, evenement: evenementCourant, essai });
   if (!sonore()) return;
   if (!cle) return toutArreter();
   const c = contexte();
@@ -444,10 +468,13 @@ function appliquer(depuisDebut = false) {
   void demarrer(cle, depuisDebut);
 }
 
-/** La page indique son endroit (null : pas de musique ici). */
-export function choisirLieu(lieu: Lieu | null) {
-  if (lieu === lieuCourant) return;
+/** La page indique son endroit (null : pas de musique ici) et l'événement affiché. */
+export function choisirLieu(lieu: Lieu | null, evenement: Evenement | null = null) {
+  if (lieu === lieuCourant && evenement === evenementCourant) return;
+  const avant = cible();
   lieuCourant = lieu;
+  evenementCourant = evenement;
+  if (cible() === avant && lieu) return publier({ lieu, evenement });
   appliquer();
 }
 
@@ -472,11 +499,12 @@ export function reglerMusique(patch: Partial<Omit<PrefsMusique, "active">>) {
   const avant = prefs();
   const p = { ...avant, ...patch, choisi: true };
   if (patch.lieux) p.lieux = { ...avant.lieux, ...patch.lieux };
-  for (const k of [...(patch.lieux ? Object.values(patch.lieux) : []), patch.unique, ...(patch.liste ?? [])]) if (k) introuvables.delete(k);
+  if (patch.evenements) p.evenements = { ...avant.evenements, ...patch.evenements };
+  for (const k of [...Object.values(patch.lieux ?? {}), ...Object.values(patch.evenements ?? {}), patch.unique, ...(patch.liste ?? [])]) if (k) introuvables.delete(k);
   ecrirePrefs(p);
   publier({ prefs: p });
   if (patch.volume !== undefined && ctx && maitre && !document.hidden) maitre.gain.setTargetAtTime(gainVolume(p.volume), ctx.currentTime, 0.05);
-  if (patch.mode || patch.lieux || patch.unique || patch.liste) {
+  if (patch.mode || patch.lieux || patch.evenements || patch.unique || patch.liste) {
     if (patch.liste || patch.mode) retenirRang(Math.max(0, selection(p).indexOf(lecture?.cle ?? "filature")));
     appliquer();
   }
@@ -544,7 +572,8 @@ export async function effacerFichier(id: string) {
   const p = prefs();
   const lieux = { ...p.lieux };
   for (const l of CLES_LIEUX) if (lieux[l] === cle) lieux[l] = LIEUX[l].defaut;
-  const q: PrefsMusique = { ...p, lieux, unique: p.unique === cle ? PREFS_DEFAUT.unique : p.unique, liste: p.liste.filter((k) => k !== cle) };
+  const evenements = Object.fromEntries(Object.entries(p.evenements).filter(([, k]) => k !== cle));
+  const q: PrefsMusique = { ...p, lieux, evenements, unique: p.unique === cle ? PREFS_DEFAUT.unique : p.unique, liste: p.liste.filter((k) => k !== cle) };
   ecrirePrefs(q);
   publier({ prefs: q });
   await rafraichirPersos();
