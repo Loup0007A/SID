@@ -62,6 +62,16 @@ from synthe import (
     piano_feutre,
     pleurage,
     shaker,
+    braam,
+    caisse_80,
+    choeur,
+    coeur,
+    enclume,
+    impact,
+    montee,
+    pompe,
+    supersaw,
+    synth_pince,
 )
 
 QUEUE = 3.5
@@ -878,6 +888,312 @@ def boite_a_neige() -> tuple[np.ndarray, float]:
     return maitrise(mix, rms_cible_db=-20.5), p.boucle
 
 
+# ===========================================================================
+# Musiques de tension (Lot 115), façon bandes originales.
+# ===========================================================================
+
+
+def _au_temps(p: Partition, mesure: int, pos: float) -> float:
+    return p.t(mesure, pos)
+
+
+# 10. Infiltration — ré mineur, 96 bpm, discret et inquiet.
+DM_T = Accord(38, [57, 62, 65], pc(2, 5, 9, 4, 0, 7))
+BB_T = Accord(34, [58, 62, 65], pc(10, 2, 5, 0, 9, 7))
+GM_T = Accord(31, [58, 62, 67], pc(7, 10, 2, 5, 9, 0))
+ASUS_T = Accord(33, [57, 61, 64], pc(9, 1, 4, 7, 10, 2))
+EB_T = Accord(39, [58, 63, 67], pc(3, 7, 10, 2, 5))
+A7_T = Accord(33, [55, 61, 64], pc(9, 1, 4, 7, 10))
+
+INFILTRATION_ACCORDS = [DM_T, DM_T, BB_T, BB_T, GM_T, GM_T, ASUS_T, ASUS_T, DM_T, BB_T, GM_T, ASUS_T, DM_T, BB_T, EB_T, A7_T]
+INFILTRATION_THEME = [
+    (9, 0, 2, 62), (9, 2, 1.5, 65), (9, 3.5, 0.5, 64),
+    (10, 0, 3, 62), (10, 3, 1, 58),
+    (11, 0, 2, 67), (11, 2, 1.5, 70), (11, 3.5, 0.5, 69),
+    (12, 0, 4, 69),
+    (13, 0, 1.5, 74), (13, 1.5, 0.5, 72), (13, 2, 2, 69),
+    (14, 0, 1.5, 70), (14, 1.5, 0.5, 69), (14, 2, 2, 65),
+    (15, 0, 2, 67), (15, 2, 2, 63),
+    (16, 0, 2, 61), (16, 2, 2, 64),
+]
+
+
+def infiltration() -> tuple[np.ndarray, float]:
+    p = Partition(96, 4, 16, graine=101)
+    A = INFILTRATION_ACCORDS
+    verifie("infiltration", INFILTRATION_THEME, A, 4)
+    b = p.sec(1)
+    accents = [1.0, 0.45, 0.6, 0.45] * 4
+    for m in range(1, 17):
+        acc = A[m - 1]
+        for i in range(16):
+            p.joue("pulsation", synth_pince(mtof(acc.basse + 12), 0.22 * b, 0.55 * accents[i], brillance=0.55, tenue=0.05), m, i * 0.25, humain=0)
+        if m >= 5:
+            for i in range(4):
+                for note in acc.voix:
+                    p.joue("cordes", cordes(mtof(note - 12), 0.3 * b, 0.6, attaque=0.01, relache=0.12, brillance=3000), m, 0.5 + i, humain=0.002)
+        p.joue("gc", grosse_caisse(p.vel(0.8), douce=False, graine=m), m, 0.0)
+        p.joue("gc", grosse_caisse(p.vel(0.55), douce=False, graine=m + 1), m, 1.5)
+        p.joue("cc", caisse_claire(p.vel(0.55), graine=m), m, 2.0)
+        p.joue("cc", claquement(p.vel(0.5), graine=m + 2), m, 2.0, pan=0.15)
+        for i in range(16):
+            p.joue("hh", charleston(0.18 if i % 4 == 2 else 0.08, graine=m * 31 + i), m, i * 0.25, pan=0.35, humain=0.002)
+        # Motif de piano, aigu et clairsemé.
+        haut = sorted(acc.voix)[-1] + 12
+        for pos, note in [(0.0, haut), (0.75, haut - 5), (1.5, haut + 3 if m % 4 else haut + 1), (3.0, haut - 2)]:
+            p.joue("piano", piano_feutre(mtof(note), 0.8 * b, p.vel(0.45)), m, pos, pan=-0.3)
+        if m >= 9:
+            for note in acc.voix:
+                p.joue("choeur", choeur(mtof(note), 4 * b, 0.5, voyelle="ou", attaque=1.0, relache=1.2, graine=m), m, 0.0, humain=0)
+    p.table.pose("montee", montee(p.sec(4), 0.6), p.t(8, 0))
+    p.table.pose("montee", montee(p.sec(4), 0.45, graine=33), p.t(16, 0))
+    p.table.pose("impact", impact(0.8), p.t(1, 0))
+    p.table.pose("impact", impact(0.9, graine=40), p.t(9, 0))
+    p.table.pose("braam", braam(mtof(38 - 12 + 12), 2.5, 0.8), p.t(9, 0))
+    for m, pos, d, note in INFILTRATION_THEME:
+        p.joue("theme", cuivre(mtof(note), d * b * 0.95, p.vel(0.7)), m, pos, pan=0.1)
+        p.joue("theme", cuivre(mtof(note - 12), d * b * 0.95, p.vel(0.5)), m, pos, pan=-0.1)
+    mix = mixe(
+        p,
+        {
+            "pulsation": (0.7, 0.05, 0.0), "cordes": (0.32, 0.25, 0.0), "gc": (0.6, 0.05, 0.0), "cc": (0.9, 0.3, 0.0), "hh": (0.5, 0.05, 0.0),
+            "piano": (0.35, 0.5, 0.3), "choeur": (0.35, 0.5, 0.0), "montee": (0.48, 0.3, 0.0), "impact": (0.5, 0.25, 0.0), "braam": (0.67, 0.3, 0.0), "theme": (0.33, 0.35, 0.0),
+        },
+        {"duree": 2.6, "sombre": 0.55, "echo": p.sec(0.75), "retour": 0.35},
+    )
+    return maitrise(saturation(mix, 1.2), rms_cible_db=-19.0), p.boucle
+
+
+# 11. Néon — la mineur, 104 bpm, synthwave nocturne.
+AM_N = Accord(33, [57, 60, 64], pc(9, 0, 4, 7, 2, 11))
+F_N = Accord(29, [57, 60, 65], pc(5, 9, 0, 4, 7, 2))
+C_N = Accord(36, [55, 60, 64], pc(0, 4, 7, 2, 9, 11))
+E_N = Accord(28, [56, 59, 64], pc(4, 8, 11, 2, 6))
+
+NEON_ACCORDS = [AM_N, F_N, C_N, E_N] * 4
+NEON_THEME = [
+    (9, 0, 1.5, 76), (9, 1.5, 0.5, 74), (9, 2, 1, 72), (9, 3, 1, 71),
+    (10, 0, 2, 72), (10, 2, 1.5, 69), (10, 3.5, 0.5, 72),
+    (11, 0, 1.5, 76), (11, 1.5, 0.5, 79), (11, 2, 2, 76),
+    (12, 0, 2, 71), (12, 2, 1, 68), (12, 3, 1, 71),
+    (13, 0, 1.5, 81), (13, 1.5, 0.5, 79), (13, 2, 2, 76),
+    (14, 0, 1.5, 77), (14, 1.5, 0.5, 76), (14, 2, 2, 72),
+    (15, 0, 1, 74), (15, 1, 1, 76), (15, 2, 2, 79),
+    (16, 0, 2, 80), (16, 2, 2, 76),
+]
+
+
+def neon() -> tuple[np.ndarray, float]:
+    p = Partition(104, 4, 16, graine=111)
+    A = NEON_ACCORDS
+    verifie("neon", NEON_THEME, A, 4)
+    b = p.sec(1)
+    for m in range(1, 17):
+        acc = A[m - 1]
+        r = acc.basse + 12
+        for i in range(8):
+            p.joue("basse", synth_pince(mtof(r + (12 if i % 2 else 0)), 0.45 * b, 0.8, brillance=0.8, tenue=0.3), m, i * 0.5, humain=0)
+        arp = [acc.voix[0], acc.voix[1], acc.voix[2], acc.voix[0] + 12]
+        for i in range(16):
+            p.joue("arpege", synth_pince(mtof(arp[i % 4] + 12), 0.2 * b, 0.5, brillance=1.4, tenue=0.0), m, i * 0.25, pan=-0.4 if i % 2 else 0.4, humain=0)
+        for note in acc.voix:
+            p.joue("nappe", supersaw(mtof(note), 4 * b * 0.98, 0.5, ouverture=1700, attaque=0.25, relache=0.6), m, 0.0, humain=0)
+        for pos in (0.0, 1.0, 2.0, 3.0):
+            p.joue("gc", grosse_caisse(0.85, douce=False, graine=m), m, pos, humain=0)
+        for pos in (1.0, 3.0):
+            p.joue("cc", caisse_80(0.8, graine=m + int(pos)), m, pos, humain=0)
+        for i in range(8):
+            p.joue("hh", charleston(0.3 if i % 2 else 0.12, ouvert=bool(i % 2), graine=m * 13 + i), m, i * 0.5, pan=0.25, humain=0)
+    p.table.pose("montee", montee(p.sec(4), 0.4), p.t(8, 0))
+    for m, pos, d, note in NEON_THEME:
+        p.joue("lead", supersaw(mtof(note), d * b * 0.95, 0.75, ouverture=5200, attaque=0.01, relache=0.25), m, pos, humain=0)
+    p.table.pistes["nappe"] = pompe(p.table.pistes["nappe"], 104, 0.55)
+    p.table.pistes["arpege"] = pompe(p.table.pistes["arpege"], 104, 0.4)
+    mix = mixe(
+        p,
+        {
+            "basse": (0.33, 0.0, 0.0), "arpege": (0.26, 0.25, 0.3), "nappe": (0.28, 0.4, 0.0), "gc": (0.38, 0.0, 0.0), "cc": (0.45, 0.3, 0.0),
+            "hh": (0.3, 0.05, 0.0), "montee": (0.7, 0.3, 0.0), "lead": (0.66, 0.35, 0.25),
+        },
+        {"duree": 2.2, "sombre": 0.45, "echo": p.sec(0.75), "retour": 0.35},
+    )
+    return maitrise(saturation(mix, 1.25), rms_cible_db=-19.0), p.boucle
+
+
+# 12. Dernier assaut — ré mineur, 144 bpm, bataille orchestrale.
+C_A = Accord(36, [55, 60, 64], pc(0, 4, 7, 2, 9))
+A_A = Accord(33, [57, 61, 64], pc(9, 1, 4, 7, 10, 2))
+F_A2 = Accord(29, [57, 60, 65], pc(5, 9, 0, 4, 7, 2))
+
+ASSAUT_ACCORDS = [DM_T, BB_T, C_A, DM_T, DM_T, BB_T, GM_T, A_A, BB_T, C_A, DM_T, F_A2, GM_T, BB_T, A_A, A_A]
+ASSAUT_THEME = [
+    (5, 0, 1.5, 62), (5, 1.5, 0.5, 65), (5, 2, 2, 69),
+    (6, 0, 1.5, 70), (6, 1.5, 0.5, 69), (6, 2, 2, 65),
+    (7, 0, 1.5, 67), (7, 1.5, 0.5, 70), (7, 2, 2, 74),
+    (8, 0, 3, 73), (8, 3, 1, 69),
+    (9, 0, 1.5, 74), (9, 1.5, 0.5, 72), (9, 2, 2, 70),
+    (10, 0, 1.5, 72), (10, 1.5, 0.5, 76), (10, 2, 2, 79),
+    (11, 0, 2, 77), (11, 2, 2, 74),
+    (12, 0, 2, 72), (12, 2, 2, 77),
+    (13, 0, 1.5, 79), (13, 1.5, 0.5, 77), (13, 2, 2, 74),
+    (14, 0, 1.5, 77), (14, 1.5, 0.5, 74), (14, 2, 2, 70),
+    (15, 0, 2, 73), (15, 2, 2, 76),
+    (16, 0, 4, 69),
+]
+
+
+def dernier_assaut() -> tuple[np.ndarray, float]:
+    p = Partition(144, 4, 16, graine=121)
+    A = ASSAUT_ACCORDS
+    verifie("assaut", ASSAUT_THEME, A, 4)
+    b = p.sec(1)
+    galop = [1.0, 0.55, 0.75, 1.0] * 4
+    for m in range(1, 17):
+        acc = A[m - 1]
+        r = acc.basse + 12 if acc.basse < 36 else acc.basse
+        for i in range(16):
+            note = r + (12 if i % 8 == 6 else 0)
+            p.joue("ostinato", cordes(mtof(note), 0.2 * b, 0.6 * galop[i], attaque=0.006, relache=0.07, brillance=3500), m, i * 0.25, humain=0.002)
+        p.joue("sub", basse_douce(mtof(acc.basse), 3.8 * b, 0.7), m, 0.0, humain=0)
+        for pos in (0.0, 2.0):
+            p.joue("taiko", tom(55, p.vel(0.95), graine=m), m, pos)
+        for pos in (1.5, 3.5):
+            p.joue("taiko", tom(78, p.vel(0.7), graine=m + 9), m, pos)
+        if m >= 5:
+            for pos in (1.0, 3.0):
+                p.joue("cc", caisse_claire(p.vel(0.6), graine=m * 3 + int(pos)), m, pos)
+        if m in (8, 16):
+            for i in range(8):
+                p.joue("cc", caisse_claire(0.3 + 0.07 * i, graine=400 + m + i), m, 2.0 + i * 0.25)
+        if m in (1, 5, 9, 13):
+            p.joue("cymbale", cymbale(0.65, graine=m), m, 0.0, pan=0.2)
+            p.joue("timbale", timbale(mtof(acc.basse + 12), 0.9), m, 0.0)
+        if m >= 9:
+            for note in acc.voix:
+                p.joue("choeur", choeur(mtof(note), 4 * b, 0.55, voyelle="a", attaque=0.25, relache=0.6, graine=m), m, 0.0, humain=0)
+    p.table.pose("braam", braam(mtof(26), 2.6, 0.9), p.t(1, 0))
+    p.table.pose("braam", braam(mtof(22), 2.6, 0.9), p.t(9, 0))
+    for m, pos, d, note in ASSAUT_THEME:
+        p.joue("cuivres", cuivre(mtof(note), d * b * 0.95, p.vel(0.85)), m, pos, pan=0.1)
+        p.joue("cuivres", cuivre(mtof(note - 12), d * b * 0.95, p.vel(0.65)), m, pos, pan=-0.15)
+    mix = mixe(
+        p,
+        {
+            "ostinato": (0.52, 0.25, 0.0), "sub": (0.2, 0.0, 0.0), "taiko": (0.4, 0.3, 0.0), "cc": (0.52, 0.3, 0.0), "cymbale": (0.35, 0.3, 0.0),
+            "timbale": (0.45, 0.3, 0.0), "choeur": (0.35, 0.45, 0.0), "braam": (0.35, 0.35, 0.0), "cuivres": (0.35, 0.35, 0.0),
+        },
+        {"duree": 2.4, "sombre": 0.5},
+    )
+    return maitrise(saturation(mix, 1.2), rms_cible_db=-18.5), p.boucle
+
+
+# 13. Compte à rebours — mi mineur, 126 bpm, casse et minuterie.
+EM_C = Accord(28, [55, 59, 64], pc(4, 7, 11, 2, 6, 9))
+C_C = Accord(36, [55, 60, 64], pc(0, 4, 7, 2, 11))
+AM_C = Accord(33, [57, 60, 64], pc(9, 0, 4, 7, 2))
+B_C = Accord(35, [54, 59, 63], pc(11, 3, 6, 9, 0))
+
+REBOURS_ACCORDS = [EM_C, EM_C, C_C, C_C, AM_C, AM_C, B_C, B_C, EM_C, C_C, AM_C, B_C, EM_C, C_C, B_C, B_C]
+REBOURS_THEME = [
+    (9, 0, 1.5, 64), (9, 1.5, 0.5, 67), (9, 2, 2, 71),
+    (10, 0, 1.5, 72), (10, 1.5, 0.5, 71), (10, 2, 2, 67),
+    (11, 0, 1.5, 69), (11, 1.5, 0.5, 72), (11, 2, 2, 76),
+    (12, 0, 2, 75), (12, 2, 2, 71),
+    (13, 0, 1, 76), (13, 1, 1, 74), (13, 2, 2, 71),
+    (14, 0, 1.5, 72), (14, 1.5, 0.5, 74), (14, 2, 2, 76),
+    (15, 0, 2, 78), (15, 2, 2, 75),
+    (16, 0, 4, 71),
+]
+
+
+def compte_a_rebours() -> tuple[np.ndarray, float]:
+    p = Partition(126, 4, 16, graine=131)
+    A = REBOURS_ACCORDS
+    verifie("rebours", REBOURS_THEME, A, 4)
+    b = p.sec(1)
+    for m in range(1, 17):
+        acc = A[m - 1]
+        r = acc.basse + 12
+        for i in range(16):
+            p.joue("basse", synth_pince(mtof(r), 0.22 * b, 0.75 if i % 4 == 0 else 0.5, brillance=0.7, tenue=0.1), m, i * 0.25, humain=0)
+        for pos in (0.0, 1.5, 3.0):
+            for note in acc.voix:
+                p.joue("coups", cordes(mtof(note), 0.4 * b, 0.8, attaque=0.005, relache=0.1, brillance=4200), m, pos, humain=0.002)
+        for i in range(8):
+            p.joue("horloge", rimshot(0.45 if i % 2 == 0 else 0.3, graine=m * 7 + i) if i % 2 == 0 else claquement(0.35, graine=m * 7 + i), m, i * 0.5, pan=0.4 if i % 2 else -0.4, humain=0.001)
+        for pos in (0.0, 2.0, 2.75):
+            p.joue("gc", grosse_caisse(p.vel(0.85), douce=False, graine=m), m, pos)
+        for pos in (1.0, 3.0):
+            p.joue("cc", caisse_claire(p.vel(0.55), graine=m + int(pos)), m, pos)
+        for note in acc.voix:
+            p.joue("nappe", nappe(mtof(note), 4 * b, 0.5, ouverture=1500, attaque=0.2, relache=0.5, graine=m), m, 0.0, humain=0)
+    for depart in (8, 16):
+        p.table.pose("montee", montee(p.sec(4), 0.55, graine=depart), p.t(depart, 0))
+    for m in (1, 9):
+        p.table.pose("impact", impact(0.85, graine=m), p.t(m, 0))
+    for m, pos, d, note in REBOURS_THEME:
+        p.joue("theme", cuivre(mtof(note - 12), d * b * 0.95, p.vel(0.8)), m, pos, pan=0.1)
+        p.joue("theme", cuivre(mtof(note), d * b * 0.95, p.vel(0.55)), m, pos, pan=-0.1)
+    p.table.pistes["nappe"] = pompe(p.table.pistes["nappe"], 126, 0.6)
+    mix = mixe(
+        p,
+        {
+            "basse": (0.45, 0.0, 0.0), "coups": (0.31, 0.3, 0.0), "horloge": (0.7, 0.1, 0.0), "gc": (0.4, 0.02, 0.0), "cc": (0.68, 0.25, 0.0),
+            "nappe": (0.2, 0.3, 0.0), "montee": (0.3, 0.3, 0.0), "impact": (0.45, 0.25, 0.0), "theme": (0.4, 0.35, 0.0),
+        },
+        {"duree": 2.0, "sombre": 0.5, "echo": p.sec(0.5), "retour": 0.3},
+    )
+    return maitrise(saturation(mix, 1.25), rms_cible_db=-18.5), p.boucle
+
+
+# 14. Chambre forte — do mineur, 70 bpm, lent et lourd.
+CM_F = Accord(36, [55, 60, 63], pc(0, 3, 7, 2, 10, 5))
+AB_F = Accord(32, [56, 60, 63], pc(8, 0, 3, 7, 10))
+FM_F = Accord(29, [56, 60, 65], pc(5, 8, 0, 3, 7))
+G7B9_F = Accord(31, [59, 62, 65, 68], pc(7, 11, 2, 5, 8))
+DB_F = Accord(37, [56, 61, 65], pc(1, 5, 8, 0, 3))
+
+CHAMBRE_ACCORDS = [CM_F, CM_F, AB_F, AB_F, FM_F, FM_F, G7B9_F, G7B9_F, CM_F, DB_F, AB_F, G7B9_F]
+CHAMBRE_THEME = [
+    (9, 0, 2, 67), (9, 2, 2, 63),
+    (10, 0, 4, 65),
+    (11, 0, 2, 63), (11, 2, 2, 60),
+    (12, 0, 2, 62), (12, 2, 2, 59),
+]
+
+
+def chambre_forte() -> tuple[np.ndarray, float]:
+    p = Partition(70, 4, 12, graine=141, queue=5.0)
+    A = CHAMBRE_ACCORDS
+    verifie("chambre", CHAMBRE_THEME, A, 4)
+    b = p.sec(1)
+    for m in range(1, 13):
+        acc = A[m - 1]
+        r = acc.basse + 12
+        for pos in (0.0, 2.0):
+            p.joue("coeur", coeur(0.9), m, pos, humain=0)
+        if m % 2 == 1:
+            p.table.pose("braam", braam(mtof(acc.basse), 3.0, 0.85), p.t(m, 0))
+        for note in acc.voix:
+            p.joue("choeur", choeur(mtof(note - 12), 4 * b, 0.55, voyelle="o", attaque=1.2, relache=1.5, graine=m), m, 0.0, humain=0)
+        for i, d in enumerate((0, 7, 12, 7, 0, 7, 12, 7)):
+            p.joue("piano", piano_feutre(mtof(r + d), 0.9 * b, p.vel(0.45)), m, i * 0.5, pan=-0.2)
+        haut = sorted(acc.voix)[-1] + 12
+        p.joue("aigus", cordes(mtof(haut), 4 * b, 0.35, attaque=1.5, relache=1.5, brillance=3500), m, 0.0, humain=0)
+        if m in (7, 8, 12):
+            p.joue("aigus", cordes(mtof(haut + 1), 4 * b, 0.3, attaque=2.0, relache=1.5, brillance=3500), m, 0.0, humain=0)
+        if m % 3 == 0:
+            p.joue("metal", enclume(760 + 40 * m, 0.6, graine=m), m, 3.5, pan=0.5)
+    for m, pos, d, note in CHAMBRE_THEME:
+        p.joue("cor", cuivre(mtof(note - 12), d * b * 0.95, p.vel(0.6)), m, pos, pan=0.1)
+    mix = mixe(
+        p,
+        {"coeur": (0.7, 0.05, 0.0), "braam": (0.4, 0.4, 0.0), "choeur": (0.4, 0.5, 0.0), "piano": (0.3, 0.45, 0.2), "aigus": (0.27, 0.6, 0.0), "metal": (0.9, 0.6, 0.3), "cor": (0.45, 0.45, 0.0)},
+        {"duree": 3.5, "sombre": 0.6, "predelai": 0.03, "echo": p.sec(1), "retour": 0.35},
+    )
+    return maitrise(saturation(mix, 1.2), rms_cible_db=-19.5), p.boucle
+
+
 MORCEAUX = {
     "filature": ("Filature", filature),
     "veillee": ("Veillée", veillee),
@@ -888,4 +1204,9 @@ MORCEAUX = {
     "bossa": ("Bossa du quai", bossa),
     "brume": ("Brume", brume),
     "neige": ("Boîte à neige", boite_a_neige),
+    "infiltration": ("Infiltration", infiltration),
+    "neon": ("Néon", neon),
+    "assaut": ("Dernier assaut", dernier_assaut),
+    "rebours": ("Compte à rebours", compte_a_rebours),
+    "chambre-forte": ("Chambre forte", chambre_forte),
 }

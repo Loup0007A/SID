@@ -588,3 +588,158 @@ def pleurage(st: np.ndarray, ms: float = 2.5, vitesse: float = 0.55) -> np.ndarr
     dec = (ms / 1000) * SR * (np.sin(TAU * vitesse * t) + 0.3 * np.sin(TAU * 3.1 * vitesse * t))
     idx = np.arange(n) - dec - ms / 1000 * SR * 1.3
     return np.stack([np.interp(idx, np.arange(n), st[c], left=0, right=0) for c in range(2)])
+
+
+# ---------------------------------------------------------------------------
+# Instruments ajoutés au Lot 115 (musiques de tension).
+# ---------------------------------------------------------------------------
+
+# Formants des voyelles (fréquence, largeur, gain).
+_VOYELLES = {
+    "a": [(800, 80, 1.0), (1150, 90, 0.5), (2900, 120, 0.12), (3900, 130, 0.08)],
+    "o": [(450, 70, 1.0), (800, 80, 0.4), (2830, 100, 0.08), (3500, 130, 0.04)],
+    "ou": [(325, 50, 1.0), (700, 60, 0.25), (2530, 170, 0.04), (3500, 180, 0.02)],
+}
+
+
+def choeur(f: float, duree: float, vel: float = 0.6, voyelle: str = "a", attaque: float = 0.6, relache: float = 1.0, graine: int = 0) -> np.ndarray:
+    """Chœur « aah » : plusieurs voix, harmoniques pesées par les formants. Rend (2, n)."""
+    n = ech(duree + relache)
+    rng = np.random.default_rng(graine + int(f * 3))
+    K = int(max(2, min(60, 5000 / f)))
+    k = np.arange(1, K + 1)
+    form = np.zeros(K)
+    for fc, bw, g in _VOYELLES[voyelle]:
+        form += g / (1 + ((k * f - fc) / bw) ** 2)
+    form = form / k**0.3
+    st = np.zeros((2, n))
+    for v, pan in enumerate((-0.7, -0.25, 0.25, 0.7)):
+        fr = vibrato(f * 2 ** (rng.uniform(-8, 8) / 1200), n, vitesse=rng.uniform(4.6, 5.6), cents=rng.uniform(8, 14), retard=0.2)
+        ph = np.cumsum(fr / SR)
+        voix = np.zeros(n)
+        for i in range(K):
+            if form[i] > 0.01:
+                voix += form[i] * np.sin(TAU * (i + 1) * ph + rng.uniform(0, TAU))
+        voix += passe_bande(_bruit(n, graine + v), 2000, 6000) * 0.02
+        a = (pan + 1) * np.pi / 4
+        st[0] += voix * np.cos(a)
+        st[1] += voix * np.sin(a)
+    st /= np.abs(form).sum() * 2
+    return fondu(st * vel, attaque, duree, relache)
+
+
+def braam(f: float, duree: float = 2.5, vel: float = 0.9) -> np.ndarray:
+    """Coup de cuivres graves saturés, façon bande-annonce. Rend (2, n)."""
+    n = ech(duree + 1.2)
+    t = temps(n)
+    st = np.zeros((2, n))
+    souffle = np.minimum(1, t / 0.12) * np.exp(-t * 0.9)
+    for v, (ecart, pan) in enumerate([(-9, -0.5), (0, 0), (8, 0.5)]):
+        for oct_ in (1, 2):
+            fr = f * oct_ * 2 ** (ecart / 1200) * (1 - 0.02 * np.exp(-t * 6))
+            y = scie(fr, v * 0.3) * (1 if oct_ == 1 else 0.45)
+            a = (pan + 1) * np.pi / 4
+            st[0] += y * np.cos(a)
+            st[1] += y * np.sin(a)
+    st = passe_bas(st * souffle, 1400, 2)
+    st = np.tanh(2.2 * st) * 0.6
+    return fondu(st * vel, 0.0, duree, 1.0)
+
+
+def supersaw(f: float, duree: float, vel: float = 0.6, ouverture: float = 4200, attaque: float = 0.01, relache: float = 0.3) -> np.ndarray:
+    """Lead synthwave : sept scies désaccordées. Rend (2, n)."""
+    n = ech(duree + relache)
+    rng = np.random.default_rng(int(f * 11))
+    st = np.zeros((2, n))
+    for v in range(7):
+        c = (v - 3) * 7.5
+        fr = vibrato(f * 2 ** (c / 1200), n, vitesse=5.5, cents=6, retard=0.3)
+        y = scie(fr, rng.uniform())
+        pan = (v - 3) / 3 * 0.8
+        a = (pan + 1) * np.pi / 4
+        st[0] += y * np.cos(a)
+        st[1] += y * np.sin(a)
+    st = passe_bas(st / 4, ouverture, 2)
+    return fondu(st * vel, attaque, duree, relache)
+
+
+def synth_pince(f: float, duree: float, vel: float = 0.7, brillance: float = 1.0, tenue: float = 0.15) -> np.ndarray:
+    """Synthé pincé (scie dont le filtre se referme) : arpèges et basses."""
+    rel = 0.05
+    n = ech(duree + rel)
+    t = temps(n)
+    K = int(max(2, min(40, 8000 / f)))
+    y = np.zeros(n)
+    for k in range(1, K + 1):
+        dec = (3 + 2.2 * k) / brillance
+        y += (1 / k) * np.sin(TAU * f * k * t) * (tenue + (1 - tenue) * np.exp(-dec * t))
+    y *= 0.6
+    return fondu(y * vel, 0.002, duree, rel)
+
+
+def caisse_80(vel: float = 0.8, graine: int = 14) -> np.ndarray:
+    """Caisse claire des années 80 : réverbération coupée net (gated)."""
+    n = ech(0.42)
+    t = temps(n)
+    peau = np.sin(TAU * 200 * t) * np.exp(-t * 20) * 0.6
+    porte = np.clip((0.3 - t) / 0.02, 0, 1)
+    queue = passe_bande(_bruit(n, graine), 900, 8000) * 0.9 * np.exp(-t * 3) * porte
+    return (peau + queue) * vel
+
+
+def montee(duree: float, vel: float = 0.5, graine: int = 15) -> np.ndarray:
+    """Montée de bruit filtré (riser) qui finit sur le temps. Rend (2, n)."""
+    n = ech(duree)
+    t = temps(n)
+    st = np.stack([_bruit(n, graine), _bruit(n, graine + 1)])
+    # Filtre passe-bande qui monte : par blocs.
+    out = np.zeros_like(st)
+    bloc = 2048
+    for i in range(0, n, bloc):
+        x = (i + bloc / 2) / n
+        fc = 400 * (12000 / 400) ** x
+        sos = signal.butter(2, [fc * 0.7, min(fc * 1.4, SR * 0.45)], "band", fs=SR, output="sos")
+        out[:, i : i + bloc] = signal.sosfilt(sos, st[:, i : i + bloc], axis=-1)
+    return out * (t / duree) ** 2 * vel
+
+
+def impact(vel: float = 0.9, graine: int = 16) -> np.ndarray:
+    """Impact de bande-annonce : chute grave et souffle. Rend (2, n)."""
+    n = ech(3.0)
+    t = temps(n)
+    fr = 30 + 60 * np.exp(-t * 4)
+    grave = np.sin(TAU * np.cumsum(fr) / SR) * np.exp(-t * 1.3)
+    souffle = passe_bas(_bruit(n, graine), 3000) * np.exp(-t * 5) * 0.5
+    y = np.tanh(1.6 * (grave + souffle))
+    st = np.stack([y, y]) + np.stack([passe_haut(_bruit(n, graine + 1), 3000), passe_haut(_bruit(n, graine + 2), 3000)]) * np.exp(-t * 7) * 0.12
+    return st * vel
+
+
+def coeur(vel: float = 0.8) -> np.ndarray:
+    """Battement de cœur : deux coups sourds."""
+    n = ech(0.8)
+    y = np.zeros(n)
+    for d, v in ((0.0, 1.0), (0.22, 0.7)):
+        i = ech(d) if d else 0
+        m = n - i
+        t = temps(m)
+        y[i:] += np.sin(TAU * (40 + 30 * np.exp(-t * 30)) * t) * np.exp(-t * 9) * v
+    return passe_bas(y, 300) * vel
+
+
+def enclume(f: float = 820, vel: float = 0.6, graine: int = 17) -> np.ndarray:
+    """Frappe métallique (enclume, tuyau)."""
+    n = ech(1.8)
+    t = temps(n)
+    y = sum(np.sin(TAU * f * r * t + i) * a * np.exp(-t * d) for i, (r, a, d) in enumerate([(1, 1, 3), (2.32, 0.6, 4), (4.25, 0.4, 6), (6.63, 0.25, 9)]))
+    y += passe_haut(_bruit(n, graine), 2500) * np.exp(-t * 60) * 0.4
+    return y * vel * 0.4
+
+
+def pompe(st: np.ndarray, bpm: float, profondeur: float = 0.6) -> np.ndarray:
+    """Effet de pompe (compression déclenchée par la grosse caisse) sur chaque temps."""
+    n = st.shape[1]
+    t = temps(n)
+    phase_ = (t * bpm / 60) % 1.0
+    g = 1 - profondeur * np.exp(-phase_ * 9)
+    return st * g

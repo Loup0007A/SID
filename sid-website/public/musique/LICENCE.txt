@@ -1,5 +1,6 @@
 Musiques du S.I.D. : Filature, Planque, Bossa du quai, Brume, Veillée,
-Boîte à neige, Salle de jeux, Poursuite, Déclassifié.
+Boîte à neige, Salle de jeux, Poursuite, Déclassifié, Infiltration, Néon,
+Compte à rebours, Dernier assaut, Chambre forte.
 
 Compositions originales écrites pour le S.I.D. et rendues par le
 synthétiseur de scripts/musique (aucun échantillon ni enregistrement tiers).

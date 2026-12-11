@@ -1,19 +1,31 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { MODES, useMusique } from "@/components/musique/Musique";
-import { activerMusique, ecouter, reglerMusique, type Mode } from "@/lib/musique/moteur";
-import { CLES_LIEUX, CLES_MORCEAUX, LIEUX, MORCEAUX, type CleMorceau } from "@/lib/musique/pistes";
+import { MODES, OptionsPistes, useMusique } from "@/components/musique/Musique";
+import { activerMusique, ajouterFichiers, ecouter, effacerFichier, infosPiste, reglerMusique, type Mode } from "@/lib/musique/moteur";
+import { MAX_PERSO } from "@/lib/musique/perso";
+import { CLES_LIEUX, CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, ORDRE_GENRES, estMorceau, type Piste } from "@/lib/musique/pistes";
 import { Choices, SettingCard, Toggle } from "./ui";
 
 const duree = (s: number) => (s < 59.5 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`);
+const poids = (o: number) => `${(o / 1048576).toFixed(o < 10485760 ? 1 : 0).replace(".", ",")} Mo`;
+const FORMATS = "audio/*,.mp3,.ogg,.oga,.opus,.m4a,.aac,.wav,.flac,.webm";
 
-/** Réglages → Son (Lots 113-114) : la musique du site, gardée sur cet appareil. */
+/** Réglages → Son (Lots 113-115) : la musique du site, gardée sur cet appareil. */
 export function SonSettings() {
-  const { prefs, piste, essai, joue, attente, chargement, erreur } = useMusique();
+  const { prefs, piste, essai, persos, joue, attente, chargement, erreur } = useMusique();
+  const [ajout, setAjout] = useState<{ en: boolean; erreurs: string[] }>({ en: false, erreurs: [] });
+  const [aEffacer, setAEffacer] = useState<string | null>(null);
+  const [survol, setSurvol] = useState(false);
+  const champ = useRef<HTMLInputElement>(null);
   // En quittant les réglages, l'extrait s'arrête.
   useEffect(() => () => ecouter(null), []);
+  useEffect(() => {
+    if (!aEffacer) return;
+    const t = setTimeout(() => setAEffacer(null), 4000);
+    return () => clearTimeout(t);
+  }, [aEffacer]);
 
   const etat = !prefs.active
     ? "Coupée."
@@ -24,11 +36,57 @@ export function SonSettings() {
         : attente
           ? "Elle démarre au prochain clic ou toucher."
           : joue && piste && !essai
-            ? `En ce moment : ${MORCEAUX[piste].titre}.`
+            ? `En ce moment : ${infosPiste(piste, persos).titre}.`
             : "Activée.";
 
-  const dansListe = (k: CleMorceau) => prefs.liste.includes(k);
-  const basculer = (k: CleMorceau) => reglerMusique({ liste: dansListe(k) ? prefs.liste.filter((x) => x !== k) : CLES_MORCEAUX.filter((x) => x === k || prefs.liste.includes(x)) });
+  const toutes: Piste[] = [...CLES_MORCEAUX, ...persos.map((p) => `perso:${p.id}` as const)];
+  const dansListe = (k: Piste) => prefs.liste.includes(k);
+  const basculer = (k: Piste) => reglerMusique({ liste: dansListe(k) ? prefs.liste.filter((x) => x !== k) : toutes.filter((x) => x === k || prefs.liste.includes(x)) });
+  const boucles = prefs.liste.filter(estMorceau).map((k) => MORCEAUX[k].boucle);
+  const moyenne = boucles.length ? boucles.reduce((a, b) => a + b, 0) / boucles.length : 36;
+
+  async function ajouter(fichiers: File[]) {
+    if (!fichiers.length) return;
+    setAjout({ en: true, erreurs: [] });
+    const erreurs = await ajouterFichiers(fichiers);
+    setAjout({ en: false, erreurs });
+    if (champ.current) champ.current.value = "";
+  }
+
+  /** Une ligne de la liste : texte, Écouter, puis Choisir ou la case de la sélection. */
+  function ligne(cle: Piste, titre: string, aide: string, fin?: ReactNode) {
+    const enEcoute = essai === cle;
+    const choisi = prefs.mode === "un" ? prefs.unique === cle : prefs.mode === "liste" ? dansListe(cle) : CLES_LIEUX.some((l) => prefs.lieux[l] === cle);
+    const ou = prefs.mode === "page" && choisi ? ` · ${CLES_LIEUX.filter((l) => prefs.lieux[l] === cle).map((l) => LIEUX[l].nom).join(", ")}` : "";
+    return (
+      <li key={cle} className={clsx("son-morceau", choisi && "is-on", piste === cle && joue && "is-joue")}>
+        <span className="son-morceau-texte">
+          <span className="reglage-ligne-titre break-words">{titre}</span>
+          <span className="reglage-ligne-aide">
+            {aide}
+            {ou}
+          </span>
+        </span>
+        <span className="flex max-w-full flex-wrap items-center gap-2">
+          <button type="button" className="son-bouton" aria-pressed={enEcoute} onClick={() => ecouter(enEcoute ? null : cle)} aria-label={`${enEcoute ? "Arrêter" : "Écouter"} : ${titre}`}>
+            {enEcoute ? "Arrêter" : "Écouter"}
+          </button>
+          {prefs.mode === "un" && (
+            <button type="button" className="son-bouton plein" aria-pressed={choisi} onClick={() => reglerMusique({ unique: cle })} disabled={choisi}>
+              {choisi ? "Choisi" : "Choisir"}
+            </button>
+          )}
+          {prefs.mode === "liste" && (
+            <label className="son-case">
+              <input type="checkbox" checked={choisi} onChange={() => basculer(cle)} aria-label={`${titre} dans ma sélection`} />
+              <span aria-hidden>Dans ma sélection</span>
+            </label>
+          )}
+          {fin}
+        </span>
+      </li>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -36,7 +94,7 @@ export function SonSettings() {
         Ces réglages restent sur cet appareil : la musique peut jouer sur ton ordinateur et rester coupée sur ton téléphone.
       </p>
 
-      <SettingCard icon="notes" title="Musique" intro="Neuf morceaux composés pour le S.I.D. Coupée quand l'onglet est caché, plus bas pendant les mini-jeux.">
+      <SettingCard icon="notes" title="Musique" intro={`${CLES_MORCEAUX.length} morceaux composés pour le S.I.D. Coupée quand l'onglet est caché, plus bas pendant les mini-jeux.`}>
         <Toggle checked={prefs.active} onChange={(v) => activerMusique(v)} label="Musique du site" hint={etat} />
         <label className="reglage-ligne">
           <span className="min-w-0 flex-1">
@@ -67,12 +125,8 @@ export function SonSettings() {
                   <span className="reglage-ligne-titre">{LIEUX[l].nom}</span>
                   <span className="reglage-ligne-aide">{LIEUX[l].aide}</span>
                 </span>
-                <select className="son-choix" value={prefs.lieux[l]} onChange={(e) => reglerMusique({ lieux: { ...prefs.lieux, [l]: e.target.value as CleMorceau } })} aria-label={`Morceau : ${LIEUX[l].nom}`}>
-                  {CLES_MORCEAUX.map((k) => (
-                    <option key={k} value={k}>
-                      {MORCEAUX[k].titre}
-                    </option>
-                  ))}
+                <select className="son-choix" value={prefs.lieux[l]} onChange={(e) => reglerMusique({ lieux: { ...prefs.lieux, [l]: e.target.value as Piste } })} aria-label={`Morceau : ${LIEUX[l].nom}`}>
+                  <OptionsPistes persos={persos} />
                 </select>
               </label>
             ))}
@@ -88,51 +142,92 @@ export function SonSettings() {
               cols={4}
               value={String(prefs.tours)}
               onChange={(v) => reglerMusique({ tours: Number(v) })}
-              options={[1, 2, 3, 5].map((n) => ({ v: String(n), title: n === 1 ? "1 tour" : `${n} tours`, hint: n === 1 ? "Environ 40 s" : `Environ ${Math.round((n * 40) / 60)} min` }))}
+              options={[1, 2, 3, 5].map((n) => ({ v: String(n), title: n === 1 ? "1 tour" : `${n} tours`, hint: `Environ ${duree(n * moyenne)}` }))}
             />
-            <p className="reglage-intro">Coche les morceaux de ta sélection ci-dessous.</p>
+            <p className="reglage-intro">Coche les morceaux de ta sélection ci-dessous. Tes propres fichiers passent une fois chacun.</p>
           </div>
         )}
       </SettingCard>
 
-      <SettingCard icon="notes" title="Les morceaux" intro="Écoute un extrait, même la musique coupée. Compositions originales du S.I.D., libres de droits (domaine public, CC0) ; les sources sont dans le dépôt, dossier scripts/musique.">
-        <ul className="space-y-2">
-          {CLES_MORCEAUX.map((k) => {
-            const m = MORCEAUX[k];
-            const enEcoute = essai === k;
-            const choisi = prefs.mode === "un" ? prefs.unique === k : prefs.mode === "liste" ? dansListe(k) : CLES_LIEUX.some((l) => prefs.lieux[l] === k);
-            return (
-              <li key={k} className={clsx("son-morceau", choisi && "is-on", piste === k && joue && "is-joue")}>
-                <span className="son-morceau-texte">
-                  <span className="reglage-ligne-titre">
-                    {m.titre}
-                    {m.fetes && <span className="son-badge">Noël</span>}
-                  </span>
-                  <span className="reglage-ligne-aide">
-                    {m.style} · boucle de {duree(m.boucle)}
-                    {prefs.mode === "page" && choisi ? ` · ${CLES_LIEUX.filter((l) => prefs.lieux[l] === k).map((l) => LIEUX[l].nom).join(", ")}` : ""}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <button type="button" className="son-bouton" aria-pressed={enEcoute} onClick={() => ecouter(enEcoute ? null : k)}>
-                    {enEcoute ? "Arrêter" : "Écouter"}
-                  </button>
-                  {prefs.mode === "un" && (
-                    <button type="button" className="son-bouton plein" aria-pressed={choisi} onClick={() => reglerMusique({ unique: k })} disabled={choisi}>
-                      {choisi ? "Choisi" : "Choisir"}
-                    </button>
-                  )}
-                  {prefs.mode === "liste" && (
-                    <label className="son-case">
-                      <input type="checkbox" checked={choisi} onChange={() => basculer(k)} aria-label={`${m.titre} dans ma sélection`} />
-                      <span aria-hidden>Dans ma sélection</span>
-                    </label>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      <SettingCard icon="film" title="Les morceaux" intro="Écoute un extrait, même la musique coupée. Compositions originales du S.I.D., libres de droits (domaine public, CC0) ; les sources sont dans le dépôt, dossier scripts/musique.">
+        {ORDRE_GENRES.map((g) => (
+          <section key={g} aria-label={GENRES[g]}>
+            <h3 className="son-genre">{GENRES[g]}</h3>
+            <ul className="space-y-2">
+              {CLES_MORCEAUX.filter((k) => MORCEAUX[k].genre === g).map((k) => ligne(k, MORCEAUX[k].titre, `${MORCEAUX[k].style} · boucle de ${duree(MORCEAUX[k].boucle)}`))}
+            </ul>
+          </section>
+        ))}
+      </SettingCard>
+
+      <SettingCard icon="backpack" title="Tes morceaux" intro="Ajoute des fichiers audio de ton appareil. Ils restent dans ce navigateur : rien n'est envoyé au site, personne d'autre ne les entend.">
+        <p className="reglage-intro">
+          Pour de l&apos;électro façon NoCopyrightSounds, télécharge les morceaux sur{" "}
+          <a href="https://ncs.io/" target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">
+            ncs.io
+          </a>{" "}
+          puis ajoute-les ici. Leurs conditions autorisent les vidéos et les streams, pas la diffusion sur un site : c&apos;est pour ça qu&apos;ils restent sur ton appareil.
+        </p>
+
+        <label
+          className={clsx("son-ajout", survol && "is-survol", (ajout.en || persos.length >= MAX_PERSO) && "is-off")}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setSurvol(true);
+          }}
+          onDragLeave={() => setSurvol(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setSurvol(false);
+            void ajouter([...e.dataTransfer.files]);
+          }}
+        >
+          <input
+            ref={champ}
+            type="file"
+            accept={FORMATS}
+            multiple
+            className="sr-only"
+            disabled={ajout.en || persos.length >= MAX_PERSO}
+            onChange={(e) => void ajouter([...(e.target.files ?? [])])}
+          />
+          <span className="son-bouton plein">{ajout.en ? "Ajout…" : "Ajouter des fichiers"}</span>
+          <span className="reglage-ligne-aide">MP3, OGG, M4A, WAV ou FLAC · 40 Mo et {MAX_PERSO} fichiers au plus</span>
+        </label>
+
+        {ajout.erreurs.length > 0 && (
+          <ul role="alert" className="son-erreurs">
+            {ajout.erreurs.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
+
+        {persos.length > 0 ? (
+          <ul className="space-y-2">
+            {persos.map((p) =>
+              ligne(
+                `perso:${p.id}`,
+                p.nom,
+                `${duree(p.duree)} · ${poids(p.taille)}`,
+                <button
+                  type="button"
+                  className={clsx("son-bouton", aEffacer === p.id && "danger")}
+                  onClick={() => {
+                    if (aEffacer !== p.id) return setAEffacer(p.id);
+                    setAEffacer(null);
+                    void effacerFichier(p.id);
+                  }}
+                  aria-label={aEffacer === p.id ? `Confirmer : effacer ${p.nom}` : `Effacer ${p.nom}`}
+                >
+                  {aEffacer === p.id ? "Effacer ?" : "Effacer"}
+                </button>,
+              ),
+            )}
+          </ul>
+        ) : (
+          <p className="reglage-ligne-aide">Aucun fichier pour l&apos;instant. Une fois ajoutés, ils se choisissent comme les autres morceaux.</p>
+        )}
       </SettingCard>
     </div>
   );

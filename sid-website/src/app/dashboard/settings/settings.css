@@ -303,7 +303,7 @@
 
 /* Son (Lots 113-114) */
 .son-choix {
-  min-height: 40px; min-width: 0; max-width: 46%; padding: 0.35rem 0.55rem; border-radius: 12px; font-weight: 700; font-size: 0.88rem;
+  min-height: 40px; min-width: 0; width: 46%; max-width: 13rem; padding: 0.35rem 0.55rem; border-radius: 12px; font-weight: 700; font-size: 0.88rem;
   background: rgb(var(--creme)); color: rgb(var(--encre)); border: 2px solid rgb(var(--encre));
 }
 .son-morceau {
@@ -326,3 +326,17 @@
 .son-case { display: flex; align-items: center; gap: 0.4rem; min-height: 40px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
 .son-case input { width: 1.15rem; height: 1.15rem; accent-color: #c8261f; }
 .son-bouton:focus-visible, .son-choix:focus-visible { outline: 3px solid rgb(var(--accent-2)); outline-offset: 2px; }
+/* Son, Lot 115 : genres et fichiers du membre */
+.son-genre { margin: 0.2rem 0 0.5rem; font: 800 0.95rem/1.2 var(--font-body); color: rgb(var(--encre)); }
+section + section > .son-genre { margin-top: 1.1rem; }
+.son-ajout {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; padding: 0.85rem; border-radius: 16px; cursor: pointer;
+  border: 2px dashed rgb(var(--encre) / 0.35); transition: background-color 0.15s, border-color 0.15s;
+}
+.son-ajout .son-bouton { display: inline-flex; align-items: center; }
+.son-ajout.is-survol, .son-ajout:hover { border-color: rgb(var(--encre)); background: rgb(var(--accent-2) / 0.25); }
+.son-ajout.is-off { opacity: 0.6; cursor: default; }
+.son-ajout:focus-within { outline: 3px solid rgb(var(--accent-2)); outline-offset: 2px; }
+.son-bouton.danger { background: #c8261f; border-color: #c8261f; color: #fff; }
+.son-erreurs { padding: 0.6rem 0.8rem; border-radius: 12px; border: 2px solid #c8261f; font-size: 0.85rem; font-weight: 600; }
+.son-erreurs li + li { margin-top: 0.25rem; }

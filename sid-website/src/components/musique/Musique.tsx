@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import Link from "@/components/Lien";
 import { SidIcon } from "@/components/icons/SidIcon";
-import { abonner, activerMusique, choisirLieu, etatMusique, etatServeur, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
-import { CLES_MORCEAUX, LIEUX, MORCEAUX, lieuPour, type CleMorceau } from "@/lib/musique/pistes";
+import { abonner, activerMusique, choisirLieu, etatMusique, etatServeur, infosPiste, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
+import type { Perso } from "@/lib/musique/perso";
+import { CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, ORDRE_GENRES, lieuPour, type Piste } from "@/lib/musique/pistes";
 
 /** État du lecteur, pour l'interface. */
 export function useMusique() {
@@ -39,6 +40,32 @@ export const MODES: { v: Mode; titre: string; aide: string }[] = [
   { v: "un", titre: "Toujours le même", aide: "Un seul morceau partout." },
   { v: "liste", titre: "Ma sélection", aide: "Tes morceaux préférés, l'un après l'autre." },
 ];
+
+/** Les choix d'une liste déroulante : morceaux du site par genre, puis ceux du membre. */
+export function OptionsPistes({ persos, avecStyle = false }: { persos: Perso[]; avecStyle?: boolean }) {
+  return (
+    <>
+      {ORDRE_GENRES.map((g) => (
+        <optgroup key={g} label={GENRES[g]}>
+          {CLES_MORCEAUX.filter((k) => MORCEAUX[k].genre === g).map((k) => (
+            <option key={k} value={k}>
+              {avecStyle ? `${MORCEAUX[k].titre} — ${MORCEAUX[k].style}` : MORCEAUX[k].titre}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+      {persos.length > 0 && (
+        <optgroup label="Tes morceaux">
+          {persos.map((p) => (
+            <option key={p.id} value={`perso:${p.id}`}>
+              {p.nom}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
 
 /** Bouton de l'en-tête et mini-lecteur : marche/arrêt, morceau, volume, façon de choisir. */
 export function MusiqueBouton() {
@@ -76,7 +103,8 @@ export function MusiqueBouton() {
   }, [ouvert]);
 
   const allume = prefs.active;
-  const titre = e.piste ? MORCEAUX[e.piste].titre : null;
+  const infos = e.piste ? infosPiste(e.piste, e.persos) : null;
+  const titre = infos?.titre ?? null;
   const bulle = !allume ? "Musique coupée" : e.erreur ? "Musique indisponible" : e.chargement ? "Musique : chargement…" : `Musique : ${titre ?? "…"}`;
   const ici = e.lieu ?? "central";
 
@@ -126,7 +154,7 @@ export function MusiqueBouton() {
               {!allume ? "Coupée" : e.attente ? "Démarre au prochain clic" : e.chargement ? "Chargement…" : prefs.mode === "liste" ? "Ma sélection" : prefs.mode === "un" ? "Toujours le même" : LIEUX[ici].nom}
             </p>
             <p className="truncate font-body text-base font-extrabold text-ink">{titre ?? "—"}</p>
-            {e.piste && <p className="truncate font-body text-xs text-ink/75">{MORCEAUX[e.piste].style}</p>}
+            {infos && <p className="truncate font-body text-xs text-ink/75">{infos.style}</p>}
           </div>
 
           {prefs.mode === "liste" ? (
@@ -140,16 +168,12 @@ export function MusiqueBouton() {
                 className="musique-choix mt-1 w-full"
                 value={prefs.mode === "un" ? prefs.unique : prefs.lieux[ici]}
                 onChange={(ev) => {
-                  const v = ev.target.value as CleMorceau;
+                  const v = ev.target.value as Piste;
                   if (prefs.mode === "un") reglerMusique({ unique: v });
                   else reglerMusique({ lieux: { ...prefs.lieux, [ici]: v } });
                 }}
               >
-                {CLES_MORCEAUX.map((k) => (
-                  <option key={k} value={k}>
-                    {MORCEAUX[k].titre} — {MORCEAUX[k].style}
-                  </option>
-                ))}
+                <OptionsPistes persos={e.persos} avecStyle />
               </select>
             </label>
           )}
@@ -194,7 +218,7 @@ export function MusiqueBouton() {
       {invite && !prefs.choisi && !ouvert && (
         <span role="group" aria-label="Musique du site" className="musique-invite">
           <span className="block font-body text-sm font-bold text-ink">Le S.I.D. a sa musique.</span>
-          <span className="mt-0.5 block font-body text-xs text-ink/75">Neuf morceaux composés pour lui : selon l&apos;endroit, toujours le même ou ta sélection.</span>
+          <span className="mt-0.5 block font-body text-xs text-ink/75">{CLES_MORCEAUX.length} morceaux composés pour lui, du jazz feutré à la bande originale de bataille.</span>
           <span className="mt-2 flex gap-2">
             <button type="button" onClick={() => activerMusique(true)} className="rounded-md bg-ink px-3 py-1.5 font-body text-xs font-bold text-paper hover:bg-red">
               Écouter

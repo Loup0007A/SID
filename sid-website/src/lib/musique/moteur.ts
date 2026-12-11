@@ -1,6 +1,7 @@
 "use client";
 
-import { CLES_LIEUX, LIEUX, MORCEAUX, estMorceau, type CleMorceau, type Lieu } from "./pistes";
+import { CLES_LIEUX, LIEUX, MORCEAUX, estMorceau, estPerso, estPiste, type Lieu, type Piste } from "./pistes";
+import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from "./perso";
 
 /**
  * Lecteur de musique du site (Web Audio), un seul pour toutes les pages :
@@ -8,6 +9,8 @@ import { CLES_LIEUX, LIEUX, MORCEAUX, estMorceau, type CleMorceau, type Lieu } f
  *   secondes, sa queue recouvre le début de la reprise ;
  * - trois façons de choisir : selon l'endroit (un morceau par endroit),
  *   toujours le même, ou une sélection jouée à la suite ou au hasard ;
+ * - les morceaux du membre (fichiers de son appareil) se choisissent comme
+ *   les autres et ne quittent pas le navigateur ;
  * - fondu enchaîné entre deux morceaux, chacun reprend là où on l'avait
  *   laissé (sauf dans une sélection, où il repart du début) ;
  * - extraits à écouter depuis les réglages, même musique coupée ;
@@ -25,9 +28,9 @@ export type PrefsMusique = {
   /** Pendant Noël, l'endroit « fêtes » remplace le Dossier Central. */
   fetes: boolean;
   mode: Mode;
-  lieux: Record<Lieu, CleMorceau>;
-  unique: CleMorceau;
-  liste: CleMorceau[];
+  lieux: Record<Lieu, Piste>;
+  unique: Piste;
+  liste: Piste[];
   hasard: boolean;
   /** Tours de boucle avant de passer au morceau suivant de la sélection. */
   tours: number;
@@ -38,11 +41,13 @@ export type PrefsMusique = {
 export type EtatMusique = {
   prefs: PrefsMusique;
   /** Morceau en cours (ou qui se charge). */
-  piste: CleMorceau | null;
+  piste: Piste | null;
   /** Endroit de la page affichée. */
   lieu: Lieu | null;
   /** Extrait écouté depuis les réglages. */
-  essai: CleMorceau | null;
+  essai: Piste | null;
+  /** Les fichiers du membre sur cet appareil. */
+  persos: Perso[];
   /** Le son sort vraiment. */
   joue: boolean;
   /** Activée, mais le navigateur attend un premier geste pour jouer. */
@@ -52,7 +57,7 @@ export type EtatMusique = {
 };
 
 const CLE = "sid-musique-v1";
-const LIEUX_DEFAUT = Object.fromEntries(CLES_LIEUX.map((l) => [l, LIEUX[l].defaut])) as Record<Lieu, CleMorceau>;
+const LIEUX_DEFAUT = Object.fromEntries(CLES_LIEUX.map((l) => [l, LIEUX[l].defaut])) as Record<Lieu, Piste>;
 export const PREFS_DEFAUT: PrefsMusique = {
   active: false,
   volume: 0.5,
@@ -68,20 +73,27 @@ export const PREFS_DEFAUT: PrefsMusique = {
 const FONDU = 1.4;
 const AVANCE = 4;
 
+/** Titre et style d'une piste (morceau du site ou fichier du membre). */
+export function infosPiste(cle: Piste, persos: Perso[]): { titre: string; style: string } {
+  if (estMorceau(cle)) return MORCEAUX[cle];
+  const p = persos.find((x) => `perso:${x.id}` === cle);
+  return { titre: p?.nom ?? "Morceau introuvable", style: "Ton morceau, sur cet appareil" };
+}
+
 function lirePrefs(): PrefsMusique {
   try {
     const brut = JSON.parse(localStorage.getItem(CLE) ?? "null") as (Partial<PrefsMusique> & { morceau?: string }) | null;
     if (!brut || typeof brut !== "object") return { ...PREFS_DEFAUT };
     const p: PrefsMusique = { ...PREFS_DEFAUT, ...brut, lieux: { ...LIEUX_DEFAUT } };
-    for (const l of CLES_LIEUX) if (estMorceau(brut.lieux?.[l])) p.lieux[l] = brut.lieux[l];
+    for (const l of CLES_LIEUX) if (estPiste(brut.lieux?.[l])) p.lieux[l] = brut.lieux[l];
     // Lot 113 : « morceau » imposé devient le mode « toujours le même ».
     if (estMorceau(brut.morceau) && !brut.mode) {
       p.mode = "un";
       p.unique = brut.morceau;
     }
     if (!["page", "un", "liste"].includes(p.mode)) p.mode = "page";
-    if (!estMorceau(p.unique)) p.unique = PREFS_DEFAUT.unique;
-    p.liste = Array.isArray(brut.liste) ? brut.liste.filter(estMorceau) : [...PREFS_DEFAUT.liste];
+    if (!estPiste(p.unique)) p.unique = PREFS_DEFAUT.unique;
+    p.liste = Array.isArray(brut.liste) ? brut.liste.filter(estPiste) : [...PREFS_DEFAUT.liste];
     p.volume = Math.min(1, Math.max(0, Number(p.volume) || 0));
     p.tours = Math.min(10, Math.max(1, Math.round(Number(p.tours) || 3)));
     delete (p as { morceau?: string }).morceau;
@@ -100,9 +112,10 @@ function ecrirePrefs(p: PrefsMusique) {
 }
 
 type Lecture = {
-  cle: CleMorceau;
+  cle: Piste;
   gain: GainNode;
   tampon: AudioBuffer;
+  boucle: number;
   sources: Set<AudioBufferSourceNode>;
   /** Instant (horloge audio) où la boucle n° 0 a commencé. */
   origine: number;
@@ -117,7 +130,17 @@ let maitre: GainNode | null = null;
 let sourdineNoeud: GainNode | null = null;
 let lecture: Lecture | null = null;
 let lieuCourant: Lieu | null = null;
-let essai: CleMorceau | null = null;
+let essai: Piste | null = null;
+let minuteur: ReturnType<typeof setInterval> | null = null;
+let ecouteGestes = false;
+let demarrage = 0;
+const positions = new Map<Piste, number>();
+const tampons = new Map<Piste, Promise<AudioBuffer>>();
+/** Fichiers du membre illisibles ou effacés : on retombe sur un morceau du site. */
+const introuvables = new Set<Piste>();
+const sourdines = new Map<string, number>();
+const abonnes = new Set<() => void>();
+
 /** Place dans la sélection, gardée le temps de la visite (rechargements compris). */
 let rang = (() => {
   try {
@@ -134,15 +157,8 @@ function retenirRang(r: number) {
     /* stockage indisponible */
   }
 }
-let minuteur: ReturnType<typeof setInterval> | null = null;
-let ecouteGestes = false;
-let demarrage = 0;
-const positions = new Map<CleMorceau, number>();
-const tampons = new Map<CleMorceau, Promise<AudioBuffer>>();
-const sourdines = new Map<string, number>();
-const abonnes = new Set<() => void>();
 
-let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, essai: null, joue: false, attente: false, chargement: false, erreur: false };
+let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
 let prefsLues = false;
 
 function publier(patch: Partial<EtatMusique>) {
@@ -154,8 +170,20 @@ function prefs(): PrefsMusique {
   if (!prefsLues && typeof window !== "undefined") {
     prefsLues = true;
     etat = { ...etat, prefs: lirePrefs() };
+    void rafraichirPersos();
   }
   return etat.prefs;
+}
+
+async function rafraichirPersos() {
+  try {
+    const persos = await listerPerso();
+    const ids = new Set(persos.map((p) => `perso:${p.id}`));
+    for (const k of [...introuvables]) if (estPerso(k) && ids.has(k)) introuvables.delete(k);
+    publier({ persos });
+  } catch {
+    /* pas d'IndexedDB : pas de morceaux perso */
+  }
 }
 
 export function abonner(f: () => void) {
@@ -170,7 +198,7 @@ export function etatMusique(): EtatMusique {
   return etat;
 }
 
-const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, essai: null, joue: false, attente: false, chargement: false, erreur: false };
+const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
 export const etatServeur = () => ETAT_SERVEUR;
 
 /** Volume perçu : courbe quadratique, plafonnée pour rester une musique de fond. */
@@ -178,21 +206,25 @@ const gainVolume = (v: number) => 0.9 * v * v;
 
 const sonore = () => prefs().active || !!essai;
 
-function selection(p: PrefsMusique): CleMorceau[] {
-  return p.liste.length ? p.liste : [p.lieux.central];
+const jouable = (k: Piste) => !introuvables.has(k);
+
+function selection(p: PrefsMusique): Piste[] {
+  const l = p.liste.filter(jouable);
+  return l.length ? l : [jouable(p.lieux.central) ? p.lieux.central : LIEUX.central.defaut];
 }
 
 /** Le morceau à jouer maintenant. */
-function cible(): CleMorceau | null {
+function cible(): Piste | null {
   if (essai) return essai;
   if (!lieuCourant) return null;
   const p = prefs();
-  if (p.mode === "un") return p.unique;
+  if (p.mode === "un") return jouable(p.unique) ? p.unique : LIEUX[lieuCourant].defaut;
   if (p.mode === "liste") {
     const l = selection(p);
     return l[rang % l.length];
   }
-  return p.lieux[lieuCourant];
+  const k = p.lieux[lieuCourant];
+  return jouable(k) ? k : LIEUX[lieuCourant].defaut;
 }
 
 function contexte(): AudioContext | null {
@@ -257,20 +289,26 @@ function visibilite() {
   }
 }
 
-function charger(cle: CleMorceau): Promise<AudioBuffer> {
+async function octets(cle: Piste): Promise<ArrayBuffer> {
+  if (estMorceau(cle)) {
+    const r = await fetch(MORCEAUX[cle].fichier);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.arrayBuffer();
+  }
+  const blob = await lirePerso(cle.slice(6));
+  if (!blob) throw new Error("Fichier effacé");
+  return blob.arrayBuffer();
+}
+
+function charger(cle: Piste): Promise<AudioBuffer> {
   const deja = tampons.get(cle);
   if (deja) return deja;
   const c = contexte();
   if (!c) return Promise.reject(new Error("Pas de son"));
-  const p = fetch(MORCEAUX[cle].fichier)
-    .then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.arrayBuffer();
-    })
-    .then((b) => new Promise<AudioBuffer>((ok, ko) => c.decodeAudioData(b, ok, ko)));
+  const p = octets(cle).then((b) => new Promise<AudioBuffer>((ok, ko) => c.decodeAudioData(b, ok, ko)));
   p.catch(() => tampons.delete(cle));
   tampons.set(cle, p);
-  // Deux morceaux décodés au plus en mémoire (environ 16 Mo chacun).
+  // Deux morceaux décodés au plus en mémoire.
   for (const k of [...tampons.keys()]) if (tampons.size > 2 && k !== cle && k !== lecture?.cle) tampons.delete(k);
   return p;
 }
@@ -278,11 +316,10 @@ function charger(cle: CleMorceau): Promise<AudioBuffer> {
 function planifier() {
   if (!ctx || !lecture) return;
   const l = lecture;
-  const boucle = MORCEAUX[l.cle].boucle;
   const p = prefs();
   while (l.prochain < ctx.currentTime + AVANCE) {
-    // Sélection : après le nombre de tours voulu, on enchaîne sur le suivant.
-    if (!essai && p.mode === "liste" && selection(p).length > 1 && l.tours >= p.tours) {
+    // Sélection : après le nombre de tours voulu (une fois pour un fichier du membre), on enchaîne.
+    if (!essai && p.mode === "liste" && selection(p).length > 1 && l.tours >= (estMorceau(l.cle) ? p.tours : 1)) {
       if (!l.fini) {
         l.fini = true;
         const reste = Math.max(0, l.prochain - ctx.currentTime - 0.6);
@@ -301,7 +338,7 @@ function planifier() {
     };
     s.start(Math.max(l.prochain, ctx.currentTime));
     l.sources.add(s);
-    l.prochain += boucle;
+    l.prochain += l.boucle;
     l.tours++;
   }
 }
@@ -309,8 +346,7 @@ function planifier() {
 function arreter(l: Lecture, fondu = FONDU) {
   if (!ctx) return;
   const t = ctx.currentTime;
-  const boucle = MORCEAUX[l.cle].boucle;
-  positions.set(l.cle, (((t - l.origine) % boucle) + boucle) % boucle);
+  positions.set(l.cle, (((t - l.origine) % l.boucle) + l.boucle) % l.boucle);
   l.gain.gain.cancelScheduledValues(t);
   l.gain.gain.setValueAtTime(l.gain.gain.value, t);
   l.gain.gain.linearRampToValueAtTime(0, t + fondu);
@@ -330,7 +366,7 @@ function arreter(l: Lecture, fondu = FONDU) {
   );
 }
 
-async function demarrer(cle: CleMorceau, depuisDebut = false) {
+async function demarrer(cle: Piste, depuisDebut = false) {
   const c = contexte();
   if (!c || !sourdineNoeud) return publier({ erreur: true });
   if (lecture?.cle === cle && !depuisDebut) {
@@ -344,8 +380,14 @@ async function demarrer(cle: CleMorceau, depuisDebut = false) {
   try {
     tampon = await charger(cle);
   } catch {
-    if (n === demarrage) publier({ chargement: false, erreur: true });
-    return;
+    if (n !== demarrage) return;
+    if (estPerso(cle)) {
+      // Fichier du membre illisible : on passe à un morceau du site.
+      introuvables.add(cle);
+      if (essai === cle) essai = null;
+      return appliquer();
+    }
+    return publier({ chargement: false, erreur: true });
   }
   // Entre-temps : autre page, autre choix, musique coupée ?
   if (n !== demarrage || cible() !== cle || !sonore()) return;
@@ -355,13 +397,14 @@ async function demarrer(cle: CleMorceau, depuisDebut = false) {
   const t = c.currentTime + 0.06;
   gain.gain.setValueAtTime(0, t);
   gain.gain.linearRampToValueAtTime(1, t + FONDU);
-  const boucle = MORCEAUX[cle].boucle;
+  // Morceaux du site : boucle exacte (le fichier a une queue). Fichiers du membre : le morceau entier.
+  const boucle = estMorceau(cle) ? MORCEAUX[cle].boucle : tampon.duration;
   const depart = depuisDebut ? 0 : Math.min(positions.get(cle) ?? 0, boucle - 0.5);
   const s = c.createBufferSource();
   s.buffer = tampon;
   s.connect(gain);
-  s.start(t, depart);
-  const l: Lecture = { cle, gain, tampon, sources: new Set([s]), origine: t - depart, prochain: t - depart + boucle, tours: 1, fini: false };
+  s.start(t, Math.max(0, depart));
+  const l: Lecture = { cle, gain, tampon, boucle, sources: new Set([s]), origine: t - depart, prochain: t - depart + boucle, tours: 1, fini: false };
   s.onended = () => {
     l.sources.delete(s);
     s.disconnect();
@@ -429,6 +472,7 @@ export function reglerMusique(patch: Partial<Omit<PrefsMusique, "active">>) {
   const avant = prefs();
   const p = { ...avant, ...patch, choisi: true };
   if (patch.lieux) p.lieux = { ...avant.lieux, ...patch.lieux };
+  for (const k of [...(patch.lieux ? Object.values(patch.lieux) : []), patch.unique, ...(patch.liste ?? [])]) if (k) introuvables.delete(k);
   ecrirePrefs(p);
   publier({ prefs: p });
   if (patch.volume !== undefined && ctx && maitre && !document.hidden) maitre.gain.setTargetAtTime(gainVolume(p.volume), ctx.currentTime, 0.05);
@@ -457,10 +501,11 @@ export function suivant() {
 }
 
 /** Écoute un extrait depuis le début (null : arrête l'extrait). À appeler dans un geste. */
-export function ecouter(cle: CleMorceau | null) {
+export function ecouter(cle: Piste | null) {
   if (cle === essai) return;
   essai = cle;
   if (cle) {
+    introuvables.delete(cle);
     const c = contexte();
     if (!c) return publier({ erreur: true });
     if (maitre) maitre.gain.setValueAtTime(gainVolume(prefs().volume), c.currentTime);
@@ -471,6 +516,39 @@ export function ecouter(cle: CleMorceau | null) {
     appliquer();
     if (!prefs().active) toutArreter();
   }
+}
+
+/** Ajoute des fichiers audio du membre ; rend les messages d'erreur éventuels. */
+export async function ajouterFichiers(fichiers: File[]): Promise<string[]> {
+  const erreurs: string[] = [];
+  let n = etat.persos.length;
+  for (const f of fichiers) {
+    try {
+      await ajouterPerso(f, n);
+      n++;
+    } catch (e) {
+      erreurs.push(`${f.name} : ${e instanceof Error ? e.message : "refusé"}`);
+    }
+  }
+  await rafraichirPersos();
+  return erreurs;
+}
+
+/** Efface un fichier du membre et le retire de ses choix. */
+export async function effacerFichier(id: string) {
+  const cle: Piste = `perso:${id}`;
+  await supprimerPerso(id);
+  tampons.delete(cle);
+  positions.delete(cle);
+  if (essai === cle) essai = null;
+  const p = prefs();
+  const lieux = { ...p.lieux };
+  for (const l of CLES_LIEUX) if (lieux[l] === cle) lieux[l] = LIEUX[l].defaut;
+  const q: PrefsMusique = { ...p, lieux, unique: p.unique === cle ? PREFS_DEFAUT.unique : p.unique, liste: p.liste.filter((k) => k !== cle) };
+  ecrirePrefs(q);
+  publier({ prefs: q });
+  await rafraichirPersos();
+  appliquer();
 }
 
 function niveauSourdine() {
