@@ -9,8 +9,20 @@ Guinguette, Bal des pompiers, Bouquet final, Citrouilles, Cimetière,
 Chauves-souris, Lettres du front, Aube de la paix, Traîneau, Village sous la
 neige, Campagne électorale, Dépouillement, Couvre-feu, Loi martiale.
 
-Compositions originales écrites pour le S.I.D. et rendues par le
-synthétiseur de scripts/musique (aucun échantillon ni enregistrement tiers).
+Compositions originales écrites pour le S.I.D. et rendues par
+scripts/musique : synthétiseur pour les sons électroniques, et, depuis le
+Lot 122, notes enregistrées pour les instruments acoustiques (piano, cordes,
+cuivres, bois, saxophone, maillets, timbales, batterie acoustique), tirées de
+deux banques elles-mêmes versées dans le domaine public (CC0) :
+
+- VS Chamber Orchestra 2: Community Edition, Versilian Studios
+  (Sam Gossner, Simon Dalzell ; découpe Elan Hickler / Soundemote)
+  https://github.com/sgossner/VSCO-2-CE
+- Versilian Community Sample Library, Versilian Studios
+  https://github.com/sgossner/VCSL
+
+La licence CC0 de ces banques n'exige aucune mention ; elle est faite par
+reconnaissance.
 
 Versées dans le domaine public : CC0 1.0 Universel
 https://creativecommons.org/publicdomain/zero/1.0/deed.fr

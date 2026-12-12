@@ -24,12 +24,21 @@ from evenements import EVENEMENTS
 from evenements2 import EVENEMENTS2
 from morceaux import MORCEAUX
 from nuances import debut
+import synthe
 from synthe import SR
+
+import echantillons
+
+if not echantillons.tous_disponibles() and __import__("os").environ.get("SID_SYNTHE") != "1":
+    sys.exit(
+        "Échantillons absents : python3 echantillons.py telecharge, puis python3 -I echantillons.py prepare "
+        "(ou SID_SYNTHE=1 pour un rendu tout en synthèse)."
+    )
 
 ICI = Path(__file__).resolve().parent
 SORTIE = ICI.parent.parent / "public" / "musique"
 # À augmenter quand un morceau change : le nom du fichier change avec (cache d'un an).
-VERSION = 5
+VERSION = 6
 
 
 def encode(st: np.ndarray, chemin: Path) -> None:
@@ -52,7 +61,10 @@ def main() -> None:
         if args and cle not in args:
             continue
         debut(cle)
+        synthe.STATS_ECH.clear()
         st, boucle = fabrique()
+        if synthe.STATS_ECH:
+            print("   échantillons :", ", ".join(f"{k} {v}" for k, v in sorted(synthe.STATS_ECH.items(), key=lambda x: -x[1])))
         # Fin du fichier : les dernières notes qui sonnent encore s'éteignent sans clic.
         st[:, -int(0.4 * SR) :] *= np.linspace(1, 0, int(0.4 * SR)) ** 2
         crete = 20 * np.log10(np.abs(st).max())

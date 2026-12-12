@@ -176,7 +176,7 @@ export function SonSettings() {
         </div>
       </SettingCard>
 
-      <SettingCard icon="film" title="Les morceaux" intro="Écoute un extrait, même la musique coupée. Compositions originales du S.I.D., libres de droits (domaine public, CC0) ; les sources sont dans le dépôt, dossier scripts/musique.">
+      <SettingCard icon="film" title="Les morceaux" intro="Écoute un extrait, même la musique coupée. Compositions originales du S.I.D., libres de droits (domaine public, CC0), jouées avec des instruments enregistrés par Versilian Studios (eux aussi dans le domaine public) ; les sources sont dans le dépôt, dossier scripts/musique.">
         {ORDRE_GENRES.filter((g) => g !== "fetes").map((g) => (
           <section key={g} aria-label={GENRES[g]}>
             <h3 className="son-genre">{GENRES[g]}</h3>

@@ -11,9 +11,13 @@ Dépendances : numpy, scipy ; ffmpeg pour l'encodage (rendre.py).
 from __future__ import annotations
 
 import functools
+import json
+from pathlib import Path
 
 import numpy as np
 from scipy import signal
+
+import echantillons
 
 SR = 44100
 TAU = 2 * np.pi
@@ -151,6 +155,57 @@ def rejoue(r: dict, de: float | None, glisse: float, vers: float | None = None, 
         _LIE.update(de=None, glisse=0.0, suite=False, fondu=0.03, phase0=0.0, ph=None, vers=None, glisse_vers=0.0, fin=0.0, f_fin=None)
 
 
+# Échantillons enregistrés (Lot 122, echantillons.py) : les instruments
+# acoustiques jouent de vraies notes quand le cache est là, sinon leur synthèse.
+_NIVEAUX_ECH = Path(__file__).with_name("echantillons_niveaux.json")
+NIVEAUX_ECH: dict[str, float] = json.loads(_NIVEAUX_ECH.read_text()) if _NIVEAUX_ECH.exists() else {}
+_SYNTHE_SEULE = [False]
+# Notes jouées par instrument enregistré (ou rendues à la synthèse, hors tessiture), pour rendre.py.
+STATS_ECH: dict[str, int] = {}
+
+
+def _ech(fonction: str, nom: str, f: float | None, duree: float, vel: float, relache: float = 0.15, attaque: float = 0.0):
+    """Note enregistrée pour l'instrument `fonction`, ou None (pas de cache, hors tessiture)."""
+    if _SYNTHE_SEULE[0] or not echantillons.disponible(nom):
+        return None
+    lie = None
+    if _LIE["de"] is not None or _LIE["suite"]:
+        lie = {"entree": _LIE["fondu"] if _LIE["de"] is not None else None, "sortie": _LIE["fondu"] if _LIE["suite"] else None}
+    fr = None
+    if f is not None and (_LIE["de"] is not None or _LIE["vers"] is not None):
+        n = ech(duree + (lie["sortie"] if lie and lie["sortie"] else relache)) + 1
+        fr = _liaison(np.full(n, float(f)), float(f))
+    y = echantillons.joue(nom, f, duree, vel, relache, attaque, fr, lie, rng=alea())
+    cle = nom if y is not None else f"{nom} (synthèse)"
+    STATS_ECH[cle] = STATS_ECH.get(cle, 0) + 1
+    if y is None:
+        return None
+    return y * NIVEAUX_ECH.get(f"{fonction}:{nom}", 1.0)
+
+
+def _mono(y):
+    return y if y is None or y.ndim == 1 else y.mean(axis=0)
+
+
+def _acoustique() -> bool:
+    """Batterie enregistrée seulement dans les morceaux acoustiques (pas dans l'électro)."""
+    return _VIVANT["expr"] >= 0.8
+
+
+def _court(duree: float, seuil: float = 0.3) -> bool:
+    """Note brève jouée détachée (enregistrement « staccato »), sauf si elle est liée."""
+    return duree < seuil and _LIE["de"] is None and not _LIE["suite"]
+
+
+def _cuivre_ech(f: float, duree: float) -> str:
+    nom = "tuba" if f < 87 else "trombone" if f < 175 else "cor" if f < 330 else "trompette"
+    return nom + ("_stac" if _court(duree) else "")
+
+
+def _cordes_ech(f: float) -> str:
+    return "contrebasse_arco" if f < 62 else "violoncelles" if f < 175 else "altos" if f < 330 else "violons"
+
+
 def passe_bas(x: np.ndarray, fc: float, ordre: int = 2) -> np.ndarray:
     sos = signal.butter(ordre, min(fc, SR * 0.45), "low", fs=SR, output="sos")
     return signal.sosfilt(sos, x, axis=-1)
@@ -236,6 +291,10 @@ def piano_electrique(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
 
 
 def vibraphone(f: float, duree: float, vel: float = 0.7, trem: float = 5.4) -> np.ndarray:
+    e = _mono(_ech("vibraphone", "vibraphone", f, duree, vel))
+    if e is not None:
+        t = temps(len(e))
+        return e * (1 - 0.18 * (0.5 + 0.5 * np.sin(TAU * trem * t))) if trem else e
     anneau = min(max(duree + 1.4, 2.2), 4.5)
     n = ech(anneau)
     t = temps(n)
@@ -260,6 +319,9 @@ def celesta(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
 
 
 def glockenspiel(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
+    e = _ech("glockenspiel", "glockenspiel", f, duree, vel)
+    if e is not None:
+        return e
     anneau = 2.4
     n = ech(anneau)
     t = temps(n)
@@ -295,6 +357,9 @@ def pincee(f: float, duree: float, vel: float = 0.7, brillance: float = 1.0, amo
 
 
 def contrebasse(f: float, duree: float, vel: float = 0.75) -> np.ndarray:
+    e = _ech("contrebasse", "contrebasse_pizz", f, duree, vel, relache=0.12)
+    if e is not None:
+        return e
     y = pincee(f, duree, vel, brillance=0.45, amorti=1.1, position=0.22, tenue_max=2.2)
     n = y.shape[0]
     t = temps(n)
@@ -321,6 +386,11 @@ def nappe(f: float, duree: float, vel: float = 0.6, ouverture: float = 1800, voi
 @lie(0.85, 0.12, (60, 100), (16, 28), fondu_ms=80)
 def cordes(f: float, duree: float, vel: float = 0.6, attaque: float = 0.25, relache: float = 0.5, brillance: float = 2600) -> np.ndarray:
     """Pupitre de cordes tenues : vibrato, plusieurs archets. Rend (2, n)."""
+    nom_e = _cordes_ech(f)
+    e = _ech("cordes", nom_e, f, duree, vel, relache=lie_relache(relache), attaque=lie_attaque(attaque))
+    if e is not None:
+        e = np.vstack([e, e]) if e.ndim == 1 else e
+        return passe_bas(e, brillance * 2.5, 1) if brillance < 2400 else e
     attaque, relache = lie_attaque(attaque), lie_relache(relache)
     n = ech(duree + relache)
     st = np.zeros((2, n))
@@ -338,6 +408,10 @@ def cordes(f: float, duree: float, vel: float = 0.6, attaque: float = 0.25, rela
 @lie(0.55, 0.1, (40, 70), (12, 20))
 def cuivre(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Cuivre synthétique : plus il souffle fort, plus le son s'éclaire (additif)."""
+    nom_e = _cuivre_ech(f, duree)
+    e = _ech("cuivre", nom_e, f, duree, vel, relache=lie_relache(0.2))
+    if e is not None:
+        return e
     entree, sortie = _LIE["de"] is not None, _LIE["suite"]
     rel = lie_relache(0.22)
     n = ech(duree + rel)
@@ -438,6 +512,9 @@ def grosse_caisse(vel: float = 0.8, douce: bool = True, graine: int = 0) -> np.n
 
 
 def caisse_claire(vel: float = 0.7, graine: int = 1) -> np.ndarray:
+    e = _ech("caisse_claire", "caisse_claire", None, 0.5, vel) if _acoustique() else None
+    if e is not None:
+        return e
     n = ech(0.35)
     t = temps(n)
     peau = np.sin(TAU * 188 * j(0.03) * t) * np.exp(-t * 28 * j(0.1)) * 0.5 * j(0.15)
@@ -454,6 +531,9 @@ def balais(vel: float = 0.5, graine: int = 2) -> np.ndarray:
 
 
 def charleston(vel: float = 0.4, ouvert: bool = False, graine: int = 3) -> np.ndarray:
+    e = _ech("charleston", "charleston_ouvert" if ouvert else "charleston", None, 0.3, vel) if _acoustique() else None
+    if e is not None:
+        return e
     n = ech(0.45 if ouvert else 0.09)
     t = temps(n)
     y = passe_haut(_bruit(n, graine), 7200, 2) * np.exp(-t * (9 if ouvert else 55))
@@ -500,6 +580,9 @@ def grelots(vel: float = 0.5, graine: int = 7) -> np.ndarray:
 
 
 def triangle(vel: float = 0.4) -> np.ndarray:
+    e = _ech("triangle", "triangle", None, 2.0, vel) if _acoustique() else None
+    if e is not None:
+        return e
     n = ech(2.5)
     t = temps(n)
     y = sum(np.sin(TAU * f * t) * a * np.exp(-t * d) for f, a, d in [(1250, 0.5, 1.6), (3720, 0.4, 2.0), (6230, 0.3, 2.6), (8810, 0.2, 3.2)])
@@ -507,6 +590,9 @@ def triangle(vel: float = 0.4) -> np.ndarray:
 
 
 def timbale(f: float, vel: float = 0.8, graine: int = 8) -> np.ndarray:
+    e = _ech("timbale", "timbales", f, 2.2, vel)
+    if e is not None:
+        return e
     n = ech(2.2)
     t = temps(n)
     fr = f * (1 + 0.06 * np.exp(-t * 9))
@@ -518,6 +604,9 @@ def timbale(f: float, vel: float = 0.8, graine: int = 8) -> np.ndarray:
 
 def tom(f: float, vel: float = 0.8, graine: int = 9) -> np.ndarray:
     """Tambour grave (façon taiko) : peau qui descend, souffle."""
+    e = _ech("tom", "tom", f, 1.2, vel) if _acoustique() else None
+    if e is not None:
+        return e
     n = ech(0.9)
     t = temps(n)
     fr = f * (1 + 0.5 * np.exp(-t * 25))
@@ -684,6 +773,9 @@ class Table:
 @lie(0.75, 0.08, (40, 70), (10, 18))
 def flute(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Flûte douce : sinus, un peu de deuxième harmonique, souffle et vibrato tardif."""
+    e = _ech("flute", "flute_stac" if _court(duree, 0.25) else "flute", f, duree, vel, relache=lie_relache(0.15))
+    if e is not None:
+        return e
     rel = lie_relache(0.18)
     n = ech(duree + rel)
     t = temps(n)
@@ -712,6 +804,9 @@ def orgue(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
 
 def piano_feutre(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Piano à sourdine de feutre : doux, deux cordes qui battent un peu."""
+    e = _mono(_ech("piano_feutre", "piano", f, duree, vel, relache=0.3))
+    if e is not None:
+        return passe_bas(e, 6500, 1)
     rel = 0.35
     d = min(duree, 5.0)
     n = ech(d + rel)
@@ -760,6 +855,9 @@ def basse_mediator(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
 
 
 def shaker(vel: float = 0.3, graine: int = 12) -> np.ndarray:
+    e = _ech("shaker", "shaker", None, 0.3, vel) if _acoustique() else None
+    if e is not None:
+        return e
     n = ech(0.12)
     t = temps(n)
     e = np.minimum(1, t / 0.018) * np.exp(-t * 32)
@@ -767,6 +865,9 @@ def shaker(vel: float = 0.3, graine: int = 12) -> np.ndarray:
 
 
 def cymbale(vel: float = 0.5, graine: int = 13) -> np.ndarray:
+    e = _mono(_ech("cymbale", "cymbale", None, 3.0, vel)) if _acoustique() else None
+    if e is not None:
+        return e
     n = ech(2.0)
     t = temps(n)
     y = passe_haut(_bruit(n, graine), 4500) * np.exp(-t * 2.4)
@@ -947,6 +1048,9 @@ def pompe(st: np.ndarray, bpm: float, profondeur: float = 0.6) -> np.ndarray:
 
 def xylophone(f: float, duree: float = 0.5, vel: float = 0.7) -> np.ndarray:
     """Lame de bois frappée : sec, l'harmonique accordée à la douzième."""
+    e = _ech("xylophone", "xylophone", f, duree, vel)
+    if e is not None:
+        return e
     n = ech(1.2)
     t = temps(n)
     y = np.sin(TAU * f * t) * np.exp(-9 * j(0.1) * t)
@@ -958,6 +1062,9 @@ def xylophone(f: float, duree: float = 0.5, vel: float = 0.7) -> np.ndarray:
 
 def cloche(f: float, vel: float = 0.7, duree: float = 6.0) -> np.ndarray:
     """Cloche d'église : bourdon, tierce mineure, quinte, nominale ; longue résonance."""
+    e = _mono(_ech("cloche", "cloches_tubes", f, duree, vel))
+    if e is not None:
+        return e
     n = ech(duree)
     t = temps(n)
     y = np.zeros(n)
@@ -970,6 +1077,9 @@ def cloche(f: float, vel: float = 0.7, duree: float = 6.0) -> np.ndarray:
 @lie(0.65, 0.12, (40, 70), (12, 20))
 def cor(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Cor : cuivre rond, pavillon tourné vers l'arrière."""
+    e = _ech("cor", "cor_stac" if _court(duree) else "cor", f, duree, vel, relache=lie_relache(0.2))
+    if e is not None:
+        return e
     y = cuivre(f, duree, vel * 0.9)
     return passe_bas(y, min(2.4 * f + 400, 2600), 2)
 
@@ -999,6 +1109,9 @@ def sifflet(f1: float, f2: float, duree: float, vel: float = 0.5) -> np.ndarray:
 
 def grand_orgue(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Orgue à tuyaux : jeux de 16, 8, 4, 2 2/3 et 2 pieds, petit « chiff » à l'attaque."""
+    e = _mono(_ech("grand_orgue", "orgue", f, duree, vel, relache=0.35))
+    if e is not None:
+        return e
     rel = 0.25
     n = ech(duree + rel)
     t = temps(n)
@@ -1027,6 +1140,9 @@ def theremine(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
 
 def clavecin(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Clavecin : corde pincée très près du chevalet, claire et nerveuse."""
+    e = _mono(_ech("clavecin", "clavecin", f, duree, vel, relache=0.12))
+    if e is not None:
+        return e
     y = pincee(f, duree, vel, brillance=1.8, amorti=1.3, position=0.09, tenue_max=2.5)
     n = y.shape[0]
     plectre = passe_haut(_bruit(n, int(f) + 29), 3000) * np.exp(-temps(n) * 300) * 0.08
@@ -1098,6 +1214,9 @@ def accordeon(f: float, duree: float, vel: float = 0.6, musette: float = 9.0) ->
 @lie(0.75, 0.08, (40, 70), (10, 18))
 def clarinette(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Clarinette : harmoniques impaires, son boisé."""
+    e = _ech("clarinette", "clarinette", f, duree, vel, relache=lie_relache(0.12))
+    if e is not None:
+        return e
     rel = lie_relache(0.1)
     n = ech(duree + rel)
     t = temps(n)
@@ -1225,6 +1344,9 @@ def sub_sinus(f: float, duree: float, vel: float = 0.7, attaque: float = 0.25) -
 
 def tuba(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
     """Tuba : cuivre grave, rond, avec du corps."""
+    e = _ech("tuba", "tuba_stac" if _court(duree) else "tuba", f, duree, vel, relache=lie_relache(0.2))
+    if e is not None:
+        return e
     y = passe_bas(cuivre(f, duree, vel), min(1400, 7 * f), 2) * 1.4
     n = y.shape[0]
     t = temps(n)
@@ -1235,6 +1357,9 @@ def tuba(f: float, duree: float, vel: float = 0.8) -> np.ndarray:
 @lie(0.8, 0.35, (45, 90), (12, 20))
 def saxo(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Saxophone : anche (harmoniques fortes), souffle, vibrato expressif, attaque un peu glissée."""
+    e = _ech("saxo", "saxo", f, duree, vel, relache=lie_relache(0.12))
+    if e is not None:
+        return e
     rel = lie_relache(0.12)
     n = ech(duree + rel)
     t = temps(n)
@@ -1253,6 +1378,9 @@ def saxo(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
 @lie(0.6, 0.25, (40, 80), (12, 20))
 def trompette_sourdine(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Trompette bouchée (sourdine wah-wah) : nasillarde, lointaine."""
+    e = _ech("trompette_sourdine", "trompette_sourdine", f, duree, vel, relache=lie_relache(0.15))
+    if e is not None:
+        return e
     y = cuivre(f, duree, vel)
     y = passe_bande(y, max(500, f * 1.4), min(4200, f * 7), 2) * 2.2
     n = y.shape[0]
@@ -1263,6 +1391,9 @@ def trompette_sourdine(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
 @lie(0.75, 0.08, (40, 70), (10, 18))
 def hautbois(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Hautbois : anche double, nasillard et chantant."""
+    e = _ech("hautbois", "hautbois", f, duree, vel, relache=lie_relache(0.12))
+    if e is not None:
+        return e
     rel = lie_relache(0.1)
     n = ech(duree + rel)
     fr = vibrato(f, n, vitesse=5.5, cents=10, retard=0.3)
@@ -1292,6 +1423,9 @@ def sifflement(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
 @lie(0.75, 0.08, (40, 70), (10, 18))
 def ocarina(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
     """Ocarina : rond, presque un sinus, souffle doux et attaque « soufflée »."""
+    e = _ech("ocarina", "ocarina", f, duree, vel, relache=lie_relache(0.12))
+    if e is not None:
+        return e
     rel = lie_relache(0.1)
     n = ech(duree + rel)
     t = temps(n)
@@ -1305,6 +1439,9 @@ def ocarina(f: float, duree: float, vel: float = 0.6) -> np.ndarray:
 @lie(0.6, 0.15, (30, 60), (10, 18))
 def harmonica(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Harmonica : anche libre, un peu de battement, souffle."""
+    e = _ech("harmonica", "harmonica", f, duree, vel, relache=lie_relache(0.12))
+    if e is not None:
+        return e
     rel = lie_relache(0.08)
     n = ech(duree + rel)
     t = temps(n)
@@ -1327,6 +1464,9 @@ def steel(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
 @lie(0.85, 0.3, (70, 120), (14, 24))
 def violon(f: float, duree: float, vel: float = 0.7) -> np.ndarray:
     """Violon solo : archet, vibrato marqué, brillant."""
+    e = _ech("violon", "violon", f, duree, vel, relache=lie_relache(0.15))
+    if e is not None:
+        return e
     rel = lie_relache(0.15)
     n = ech(duree + rel)
     fr = vibrato(f, n, vitesse=5.8, cents=22, retard=0.15)

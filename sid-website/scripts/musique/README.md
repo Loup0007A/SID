@@ -1,6 +1,6 @@
 # Musiques du S.I.D.
 
-Cinquante boucles originales, écrites note par note et calculées ici (aucun échantillon) :
+Cinquante boucles originales, écrites note par note et calculées ici. Les sons électroniques sont synthétisés ; les instruments acoustiques jouent des notes enregistrées (voir « Échantillons ») :
 
 | Morceau | Clé | Style |
 | --- | --- | --- |
@@ -54,6 +54,20 @@ Puis deux ou trois de plus par événement (`evenements2.py`, Lot 117), pour tro
 Ces mélodies sont écrites par motifs (`ecriture.py`) : un motif par mesure, posé sur une note de l'accord.
 
 Domaine public (CC0), voir `public/musique/LICENCE.txt`.
+
+## Échantillons
+
+`echantillons.py` (Lot 122) fait jouer de vraies notes aux instruments acoustiques : piano (Steinway B), pupitres de violons, altos et violoncelles, violon et contrebasse solo, trompette (ouverte, bouchée, détachée), cor, trombone, tuba, flûte, hautbois, clarinette, saxophone ténor, ocarina, harmonica, clavecin, grand orgue, glockenspiel, xylophone, vibraphone, cloches tubes, timbales ; et, dans les morceaux acoustiques seulement, caisse claire, charleston, cymbale, tom, triangle et shaker. Les sons électroniques, le chœur, les nappes, la guitare et les cordes pincées restent synthétisés.
+
+Les notes viennent de deux banques de Versilian Studios versées dans le domaine public (CC0) : [VS Chamber Orchestra 2 CE](https://github.com/sgossner/VSCO-2-CE) et la [Versilian Community Sample Library](https://github.com/sgossner/VCSL). Elles ne sont pas dans ce dépôt (3,5 Go) :
+
+```bash
+python3 echantillons.py telecharge   # dossiers utiles seulement, au commit noté dans BANQUES
+python3 -I echantillons.py prepare   # découpe, hauteur mesurée, niveau ; cache ~/.cache/sid-echantillons
+python3 niveaux_echantillons.py      # niveau de chaque instrument enregistré = celui de sa synthèse
+```
+
+`rendre.py` refuse de rendre sans ce cache, sauf avec `SID_SYNTHE=1` (tout en synthèse). Avec les échantillons, un processus de rendu grossit d'environ 100 Mo par morceau : sur une machine de 7 Go, deux processus d'une quinzaine de morceaux chacun au plus. Une note hors de la tessiture enregistrée (plus de 7 demi-tons) retombe sur la synthèse.
 
 ## Refaire les fichiers
 
