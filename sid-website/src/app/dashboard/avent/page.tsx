@@ -13,7 +13,22 @@ import { AVANTAGES, baremeTexte, place, jourCourt, rangs, recompenseTexte, z, ty
 
 type Partie = { partie: string; jeu: string; graine: number; essais_restants: number };
 type Resultat = { ok: boolean; motif?: string; score?: number; record?: boolean; meilleur?: number; bonus?: boolean; rang?: number | null; points?: number };
-type Podium = { rang: number; nickname: string; score: number; points?: number; moi: boolean };
+/** `ex_aequo` : nombre de joueurs à cette place (0148). */
+type Podium = { rang: number; nickname: string; score: number; points?: number; moi: boolean; ex_aequo?: number };
+
+/** « 2e= » pour une place partagée. */
+function Place({ rang, ex }: { rang: number; ex: boolean }) {
+  return (
+    <>
+      {place(rang)}
+      {ex && (
+        <abbr title="ex æquo" className="no-underline">
+          =
+        </abbr>
+      )}
+    </>
+  );
+}
 type Entrainement = {
   gratuits: number;
   credits: number;
@@ -32,6 +47,7 @@ export default function AventPage() {
   const [avantages, setAvantages] = useState<Avantage[]>([]);
   const [ouverte, setOuverte] = useState<number | null>(null);
   const [entr, setEntr] = useState<Entrainement | null>(null);
+  const [moiId, setMoiId] = useState<string | null>(null);
 
   const chargerEntrainement = useCallback(async () => {
     const { data, error } = await supabase.rpc("avent_entrainement_etat");
@@ -42,7 +58,13 @@ export default function AventPage() {
   }, [chargerEntrainement]);
 
   const charger = useCallback(async () => {
-    const [e, c, a] = await Promise.all([supabase.rpc("avent_etat"), supabase.rpc("avent_classement", { p_limite: 50 }), supabase.rpc("mes_avantages")]);
+    const [e, c, a, u] = await Promise.all([
+      supabase.rpc("avent_etat"),
+      supabase.rpc("avent_classement", { p_limite: 50 }),
+      supabase.rpc("mes_avantages"),
+      supabase.auth.getUser(),
+    ]);
+    setMoiId(u.data.user?.id ?? null);
     if (e.error) {
       setAbsent(true);
       return;
@@ -62,7 +84,10 @@ export default function AventPage() {
   if (!etat) return <p className="font-body text-paper/80">Chargement du calendrier…</p>;
 
   const caseOuverte = etat.cases.find((c) => c.jour === ouverte) ?? null;
-  const moi = classement.find((l) => l.rang === etat.mon_rang);
+  const moi = classement.find((l) => l.user_id === moiId);
+  // Mêmes points, même rang (0148) : combien de joueurs à chaque rang.
+  const parRang = new Map<number, number>();
+  for (const l of classement) parRang.set(l.rang, (parRang.get(l.rang) ?? 0) + 1);
 
   return (
     <div className="space-y-6">
@@ -73,12 +98,19 @@ export default function AventPage() {
             Une case par jour jusqu&apos;au 24 décembre, chacune avec son mini-jeu et son petit classement. Selon ta place sur la case, tu marques des
             points : {baremeTexte(etat.bareme)}… puis {etat.participation ?? 0} par participation au-delà de la {etat.bareme?.length ?? 0}e place
             {etat.bonus_jour > 0 ? `, plus ${etat.bonus_jour} si tu la joues le jour où elle s'ouvre` : ""}. Le classement de l&apos;événement additionne
-            toutes les cases. {etat.essais_par_jour} essai{etat.essais_par_jour > 1 ? "s" : ""} par case et par jour.
+            toutes les cases. À score égal, même place : les ex æquo se partagent les points des places qu&apos;ils occupent.{" "}
+            {etat.essais_par_jour} essai{etat.essais_par_jour > 1 ? "s" : ""} par case et par jour.
           </p>
         </div>
         <div className="glass-card flex items-baseline gap-3 px-4 py-2">
           <span className="font-display text-3xl text-paper">{etat.mon_rang ? (etat.mon_rang === 1 ? "1er" : `${etat.mon_rang}e`) : "–"}</span>
           <span className="font-body text-sm text-paper/85">
+            {etat.mon_rang && (parRang.get(etat.mon_rang) ?? 0) > 1 && (
+              <>
+                ex æquo
+                <br />
+              </>
+            )}
             {etat.mes_points.toLocaleString("fr-FR")} points
             <br />
             sur {etat.classes} classé{etat.classes > 1 ? "s" : ""}
@@ -139,16 +171,18 @@ export default function AventPage() {
             ) : (
               <ol className="space-y-1">
                 {classement
-                  .filter((l) => l.rang <= 10 || l.rang === etat.mon_rang)
+                  .filter((l) => l.rang <= 10 || l.user_id === moiId)
                   .map((l) => (
                     <li
                       key={l.user_id}
                       className={clsx(
                         "grid grid-cols-[2.2rem_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-lg px-2 py-1 font-body text-sm",
-                        l.rang === etat.mon_rang ? "bg-accent/20 text-paper" : "text-paper/90",
+                        l.user_id === moiId ? "bg-accent/20 text-paper" : "text-paper/90",
                       )}
                     >
-                      <span className="font-mono text-xs">{l.rang === 1 ? "1er" : `${l.rang}e`}</span>
+                      <span className="font-mono text-xs">
+                        <Place rang={l.rang} ex={(parRang.get(l.rang) ?? 0) > 1} />
+                      </span>
                       <span className="min-w-0 break-words">
                         {l.nickname}
                         {l.recompense && <span className="block text-xs text-paper/80">{recompenseTexte(l.recompense)}</span>}
@@ -405,9 +439,13 @@ function Fenetre({ c, etat, onFermer, onChange }: { c: AventCase; etat: AventEta
               ) : (
                 <ol className="space-y-0.5 font-body text-sm">
                   {podium.map((p) => (
-                    <li key={p.rang} className={clsx("flex justify-between gap-2 rounded px-1.5", p.moi ? "bg-accent/20 text-paper" : "text-paper/90")}>
+                    <li key={`${p.rang}-${p.nickname}`} className={clsx("flex justify-between gap-2 rounded px-1.5", p.moi ? "bg-accent/20 text-paper" : "text-paper/90")}>
                       <span className="min-w-0 break-words">
-                        <span className="font-mono text-xs">{p.rang}.</span> {p.nickname}
+                        <span className="font-mono text-xs">
+                          {p.rang}
+                          {(p.ex_aequo ?? 1) > 1 ? "=" : "."}
+                        </span>{" "}
+                        {p.nickname}
                       </span>
                       <span className="font-mono text-xs">
                         {p.score.toLocaleString("fr-FR")}
@@ -498,7 +536,9 @@ function ScoresDuJour({ etat }: { etat: AventEtat }) {
               key={`${l.rang}-${l.nickname}`}
               className={clsx("grid grid-cols-[2.2rem_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded px-1.5 py-0.5", l.moi ? "bg-accent/20 text-paper" : "text-paper/90")}
             >
-              <span className="font-mono text-xs">{place(l.rang)}</span>
+              <span className="font-mono text-xs">
+                <Place rang={l.rang} ex={(l.ex_aequo ?? 1) > 1} />
+              </span>
               <span className="min-w-0 break-words">{l.nickname}</span>
               <span className="font-mono text-xs">
                 {l.score.toLocaleString("fr-FR")}
@@ -507,6 +547,9 @@ function ScoresDuJour({ etat }: { etat: AventEtat }) {
             </li>
           ))}
         </ol>
+      )}
+      {lignes && lignes.some((l) => (l.ex_aequo ?? 1) > 1) && (
+        <p className="font-body text-xs text-paper/80">= : ex æquo, les points des places partagées sont répartis entre eux.</p>
       )}
     </section>
   );

@@ -6,20 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { MiniJeu } from "@/components/avent/MiniJeu";
 import { GENRES, JEUX, type Genre } from "@/components/avent/jeux";
 import { buttonOutline, buttonPrimary, inputClass, labelClass } from "@/lib/ui";
-import {
-  dans,
-  nombre,
-  plat,
-  zenis,
-  type Defi,
-  type DefiAgent,
-  type DefiJeu,
-  type DefisEtat,
-  type Essai,
-  type EssaiResultat,
-  type MancheResultat,
-  type Resultat,
-} from "@/types/defis";
+import { dans, nombre, plat, zenis, type Defi, type DefiAgent, type DefiJeu, type DefisEtat, type Essai, type EssaiResultat, type MancheResultat, type Resultat, type Decisive, type DecisiveResultat } from "@/types/defis";
 
 /**
  * Défis entre agents (Lot 110 / 111, migrations 0145 et 0146).
@@ -29,7 +16,10 @@ import {
  */
 
 type Preset = { contre: string; mise: number; revanche: boolean };
-type Session = { mode: "essai"; jeu: DefiJeu } | { mode: "manche"; jeu: DefiJeu; defi: Defi };
+type Session =
+  | { mode: "essai"; jeu: DefiJeu }
+  | { mode: "manche"; jeu: DefiJeu; defi: Defi }
+  | { mode: "decisive"; jeu: DefiJeu; decisive: Decisive };
 type Rpc = ReturnType<typeof createClient>["rpc"];
 
 function Avatar({ a, taille = "h-8 w-8" }: { a: DefiAgent | null; taille?: string }) {
@@ -89,7 +79,7 @@ export default function DefisPage() {
     if (defiler) setTimeout(() => panneau.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }, []);
 
-  async function action(fn: "defi_retirer" | "defi_refuser" | "defi_manche_abandonner", arg: Record<string, string>, ok: string) {
+  async function action(fn: "defi_retirer" | "defi_refuser" | "defi_manche_abandonner" | "defi_decisive_abandonner", arg: Record<string, string>, ok: string) {
     setMessage(null);
     const { error } = await supabase.rpc(fn, arg);
     setMessage(error ? { ok: false, texte: error.message } : { ok: true, texte: ok });
@@ -112,6 +102,9 @@ export default function DefisPage() {
             Choisis un mini-jeu et fais tes essais ({etat.config.essais_jour} par jour et par jeu). Défie ensuite un agent, ou plusieurs, avec ton meilleur
             score : chacun mise autant et joue la même partie. Le meilleur score emporte la mise
             {etat.config.commission > 0 ? `, moins ${Math.round(etat.config.commission * 100)} % pour la caisse commune` : ""}.
+            {(etat.config.decisives_max ?? 0) > 0
+              ? ` À égalité, vous rejouez tous les deux une manche décisive sur une nouvelle partie, sans nouvelle mise${(etat.config.decisives_max ?? 0) > 1 ? ` (jusqu'à ${etat.config.decisives_max})` : ""} ; après la dernière égalité, chacun reprend sa mise.`
+              : " À égalité, chacun reprend sa mise."}
           </p>
         </div>
         <dl className="glass-card grid w-full grid-cols-3 gap-3 px-4 py-3 text-center sm:w-auto sm:grid-cols-4" aria-label="Ton palmarès">
@@ -141,6 +134,27 @@ export default function DefisPage() {
         <p role={message.ok ? "status" : "alert"} className={clsx("glass-card p-3 font-body text-sm", message.ok ? "text-paper" : "border-red/50 text-red-light")}>
           {message.texte}
         </p>
+      )}
+
+      {(etat.decisives ?? []).length > 0 && (
+        <section className="space-y-3" aria-labelledby="titre-decisives">
+          <h2 id="titre-decisives" className="font-display text-xl uppercase tracking-wide">
+            Manches décisives
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {(etat.decisives ?? []).map((x) => (
+              <CarteDecisive
+                key={x.id}
+                x={x}
+                max={etat.config.decisives_max ?? 3}
+                vise={x.defi.id === vise}
+                maintenant={maintenant}
+                onJouer={() => jeux.get(x.defi.jeu) && setSession({ mode: "decisive", jeu: jeux.get(x.defi.jeu)!, decisive: x })}
+                onAbandonner={() => action("defi_decisive_abandonner", { p_decisive: x.id }, "Manche décisive abandonnée : elle compte 0.")}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       {etat.manches_en_cours.length > 0 && (
@@ -339,7 +353,9 @@ export default function DefisPage() {
                         <span className="text-paper/80"> · {d.nom}</span>
                       </span>
                       <span className="font-mono text-xs text-paper/85">
-                        {nombre(d.gagnant === "agent" ? d.score_agent : d.score_lanceur)} – {nombre(d.gagnant === "agent" ? d.score_lanceur : d.score_agent)}
+                        {d.decisive
+                          ? `${nombre(d.score_lanceur)} partout, puis ${nombre(d.gagnant === "agent" ? d.decisive.score_agent : d.decisive.score_lanceur)} – ${nombre(d.gagnant === "agent" ? d.decisive.score_lanceur : d.decisive.score_agent)}`
+                          : `${nombre(d.gagnant === "agent" ? d.score_agent : d.score_lanceur)} – ${nombre(d.gagnant === "agent" ? d.score_lanceur : d.score_agent)}`}
                         {d.mise > 0 ? ` · ${zenis(d.mise * 2)}` : ""}
                       </span>
                     </li>
@@ -640,11 +656,11 @@ function CarteDefi({
         {d.mise > 0 ? `Mise ${zenis(d.mise)} · gain possible ${zenis(d.mise * 2)}` : "Sans mise"}
         {d.places > 1 ? ` · ${d.places - d.prises} place${d.places - d.prises > 1 ? "s libres" : " libre"} sur ${d.places}` : ""} · expire {dans(d.expire_at, maintenant)}
       </p>
-      {d.manches.some((m) => m.statut === "terminee") && (
+      {d.manches.some((m) => m.statut !== "en_cours") && (
         <p className="font-body text-xs text-paper/85">
           Déjà joué :{" "}
           {d.manches
-            .filter((m) => m.statut === "terminee")
+            .filter((m) => m.statut !== "en_cours")
             .map((m) => `${m.agent.nickname} ${nombre(m.score)}`)
             .join(", ")}
         </p>
@@ -700,6 +716,10 @@ function MonDefi({ d, vise, maintenant, onRetirer }: { d: Defi; vise: boolean; m
               <span className="shrink-0 font-mono">
                 {m.statut === "en_cours" ? (
                   "joue sa manche"
+                ) : m.statut === "decisive" ? (
+                  <>
+                    {nombre(m.score)} · égalité, manche décisive{(m.decisives?.length ?? 0) > 1 ? ` n° ${m.decisives!.length}` : ""}
+                  </>
                 ) : (
                   <>
                     {nombre(m.score)} ·{" "}
@@ -731,6 +751,7 @@ function LigneResultat({ r, moi, vise, onRevanche }: { r: Resultat; moi: string;
         </p>
         <p className="font-mono text-xs text-paper/85">
           {nombre(r.mon_score)} – {nombre(r.son_score)}
+          {r.decisive ? `, puis ${nombre(r.decisive.mon_score)} – ${nombre(r.decisive.son_score)} en manche décisive${r.decisive.numero > 1 ? ` n° ${r.decisive.numero}` : ""}` : ""}
           {r.lanceur ? " · ton défi" : ""}
           {r.motif ? ` · ta manche : ${r.motif}` : ""}
         </p>
@@ -906,6 +927,7 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
   const [partie, setPartie] = useState<{ id: string; graine: number } | null>(null);
   const [essai, setEssai] = useState<EssaiResultat | null>(null);
   const [manche, setManche] = useState<MancheResultat | null>(null);
+  const [decisive, setDecisive] = useState<DecisiveResultat | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [restants, setRestants] = useState({ jour: session.jeu.restants, credits: etat.moi.credits });
   // Le meilleur essai encore utilisable sur ce jeu (avant la fenêtre et pendant).
@@ -933,11 +955,16 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
       const r = data as { essai: string; graine: number; restants: number; credits: number };
       setRestants({ jour: r.restants, credits: r.credits });
       setPartie({ id: r.essai, graine: r.graine });
-    } else {
+    } else if (session.mode === "manche") {
       const { data, error } = await supabase.rpc("defi_relever", { p_defi: session.defi.id });
       if (error) return setErreur(error.message);
       const r = data as { manche: string; graine: number };
       setPartie({ id: r.manche, graine: r.graine });
+    } else {
+      const { data, error } = await supabase.rpc("defi_decisive_jouer", { p_decisive: session.decisive.id });
+      if (error) return setErreur(error.message);
+      const r = data as { decisive: string; graine: number };
+      setPartie({ id: r.decisive, graine: r.graine });
     }
     setPhase("jeu");
   }
@@ -949,7 +976,9 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
     const { data, error } =
       session.mode === "essai"
         ? await supabase.rpc("defi_essai_terminer", { p_essai: partie.id, p_score: score })
-        : await supabase.rpc("defi_terminer", { p_manche: partie.id, p_score: score });
+        : session.mode === "manche"
+          ? await supabase.rpc("defi_terminer", { p_manche: partie.id, p_score: score })
+          : await supabase.rpc("defi_decisive_terminer", { p_decisive: partie.id, p_score: score });
     if (error) {
       setErreur(error.message);
       setPhase("intro");
@@ -960,7 +989,8 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
       setEssai(r);
       if (r.ok) setMeilleur((m) => (!m || r.score > m.score ? { id: r.essai, score: r.score } : m));
       setRestants({ jour: r.restants, credits: r.credits });
-    } else setManche(data as MancheResultat);
+    } else if (session.mode === "manche") setManche(data as MancheResultat);
+    else setDecisive(data as DecisiveResultat);
     setPhase("fin");
   }
 
@@ -975,13 +1005,17 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
       onFermer();
       return;
     }
-    const { data, error } = await supabase.rpc("defi_manche_abandonner", { p_manche: partie.id });
+    const { data, error } =
+      session.mode === "manche"
+        ? await supabase.rpc("defi_manche_abandonner", { p_manche: partie.id })
+        : await supabase.rpc("defi_decisive_abandonner", { p_decisive: partie.id });
     if (error) {
       setErreur(error.message);
       setPhase("intro");
       return;
     }
-    setManche(data as MancheResultat);
+    if (session.mode === "manche") setManche(data as MancheResultat);
+    else setDecisive(data as DecisiveResultat);
     setPhase("fin");
   }
 
@@ -993,7 +1027,9 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
         : restants.credits > 0
           ? `Essai · ${restants.credits} acheté${restants.credits > 1 ? "s" : ""}`
           : "Plus d'essais aujourd'hui"
-      : `Défi de ${session.defi.lanceur.nickname}${session.defi.mise > 0 ? ` · ${zenis(session.defi.mise)}` : ""}`;
+      : session.mode === "manche"
+        ? `Défi de ${session.defi.lanceur.nickname}${session.defi.mise > 0 ? ` · ${zenis(session.defi.mise)}` : ""}`
+        : `Manche décisive${session.decisive.numero > 1 ? ` n° ${session.decisive.numero}` : ""} contre ${session.decisive.autre?.nickname ?? "ton adversaire"}`;
 
   return (
     <Fenetre
@@ -1017,6 +1053,15 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
 
       {phase === "intro" && (
         <div className="space-y-4">
+          {session.mode === "decisive" && (
+            <div className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-center">
+              <p className="font-display text-2xl uppercase text-gold">Manche décisive</p>
+              <p className="pt-1 font-body text-sm text-paper/90">
+                {nombre(session.decisive.score_egal)} partout. Nouvelle partie, la même pour vous deux : le meilleur score l&apos;emporte
+                {session.decisive.defi.mise > 0 ? `, et avec lui les deux mises (${zenis(session.decisive.defi.mise * 2)})` : ""}.
+              </p>
+            </div>
+          )}
           {session.mode === "manche" && (
             <div className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-center">
               <p className="font-display text-4xl text-gold">{nombre(session.defi.score_lanceur)}</p>
@@ -1028,7 +1073,9 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
           <p className="font-body text-xs text-paper/85">
             {session.mode === "essai"
               ? "L'essai commence dès que tu touches « Jouer ». Ton score servira, si tu veux, à défier d'autres agents sur cette même partie."
-              : "Une seule manche, qui commence dès que tu touches « Jouer ». Si tu abandonnes ou fermes la page, elle compte 0."}
+              : session.mode === "manche"
+                ? "Une seule manche, qui commence dès que tu touches « Jouer ». Si tu abandonnes ou fermes la page, elle compte 0."
+                : "Sans nouvelle mise. Elle commence dès que tu touches « Jouer » ; si tu abandonnes ou fermes la page, elle compte 0."}
           </p>
           {erreur && (
             <p role="alert" className="font-body text-sm text-red-light">
@@ -1098,6 +1145,9 @@ function Partie({ session, etat, onFermer, onPublier }: { session: Session; etat
       {phase === "fin" && session.mode === "manche" && manche && (
         <BilanManche r={manche} defi={session.defi} moi={etat.moi.id} onFermer={onFermer} />
       )}
+      {phase === "fin" && session.mode === "decisive" && decisive && (
+        <BilanDecisive r={decisive} x={session.decisive} moi={etat.moi.id} onFermer={onFermer} />
+      )}
     </Fenetre>
   );
 }
@@ -1118,7 +1168,9 @@ const versEssai = (id: string, jeu: string, score: number): Essai => ({
 function BilanManche({ r, defi, moi, onFermer }: { r: MancheResultat; defi: Defi; moi: string; onFermer: () => void }) {
   const titre = r.egalite ? "Égalité" : r.gagnant === moi ? "Gagné" : "Perdu";
   const texte = r.egalite
-    ? `${nombre(r.score)} partout.${defi.mise > 0 ? " Chacun reprend sa mise." : ""}`
+    ? r.decisive
+      ? `${nombre(r.score)} partout. Vous rejouez tous les deux une manche décisive, sur une nouvelle partie${defi.mise > 0 ? ", sans nouvelle mise" : ""}. Tu la retrouves en haut de la page des défis.`
+      : `${nombre(r.score)} partout.${defi.mise > 0 ? " Chacun reprend sa mise." : ""}`
     : r.gagnant === moi
       ? `${nombre(r.score)} contre ${nombre(r.a_battre)}.${r.gain ? ` Tu remportes ${zenis(r.gain)}.` : ""}`
       : `${nombre(r.score)} contre ${nombre(r.a_battre)}.${r.motif ? ` Manche non comptée : ${r.motif}.` : ""}`;
@@ -1129,6 +1181,104 @@ function BilanManche({ r, defi, moi, onFermer }: { r: MancheResultat; defi: Defi
         className={clsx(
           "rounded-xl border p-4 text-center",
           r.gagnant === moi ? "border-green-300/50 bg-green-300/10" : r.egalite ? "border-white/15 bg-white/[0.06]" : "border-red/50 bg-red/10",
+        )}
+      >
+        <p className="font-display text-3xl uppercase text-paper">{titre}</p>
+        <p className="pt-1 font-body text-sm text-paper/90">{texte}</p>
+      </div>
+      <button type="button" onClick={onFermer} className={`${buttonPrimary} w-full`}>
+        Retour aux défis
+      </button>
+    </div>
+  );
+}
+
+/** Une manche décisive à jouer, ou jouée et en attente de l'autre. */
+function CarteDecisive({
+  x,
+  max,
+  vise,
+  maintenant,
+  onJouer,
+  onAbandonner,
+}: {
+  x: Decisive;
+  max: number;
+  vise: boolean;
+  maintenant: number;
+  onJouer: () => void;
+  onAbandonner: () => void;
+}) {
+  const enCours = !!x.debut && !x.j_ai_joue;
+  return (
+    <article id={`defi-${x.defi.id}`} className={clsx("glass-card flex flex-col gap-3 border-gold/60 p-4", vise && "ring-2 ring-accent-2")}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-display uppercase leading-tight">{x.defi.nom}</p>
+          <p className="flex items-center gap-1.5 pt-1 font-body text-sm text-paper/85">
+            <Avatar a={x.autre} taille="h-6 w-6" />
+            <span className="min-w-0 truncate">Égalité avec {x.autre?.nickname ?? "un agent"}</span>
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-display text-3xl leading-none text-gold">{nombre(x.score_egal)}</p>
+          <p className="font-mono text-[10px] uppercase text-paper/80">partout</p>
+        </div>
+      </div>
+      <p className="font-body text-sm text-paper/90">
+        Manche décisive{max > 1 ? ` ${x.numero} sur ${max}` : ""} : une nouvelle partie, la même pour vous deux.
+        {x.defi.mise > 0 ? ` Le meilleur score emporte ${zenis(x.defi.mise * 2)}${x.numero < max ? "" : " ; encore égalité, chacun reprend sa mise"}.` : ""}
+      </p>
+      <p className="font-mono text-xs text-paper/85">
+        {x.j_ai_joue
+          ? `Tu as fait ${nombre(x.mon_score)} · ${x.autre?.nickname ?? "l'autre"} a jusqu'à la fin du délai (${dans(x.expire_at, maintenant)})`
+          : `${x.il_a_joue ? `${x.autre?.nickname ?? "L'autre"} a joué · ` : ""}à jouer ${dans(x.expire_at, maintenant)}, sinon elle compte 0`}
+      </p>
+      {!x.j_ai_joue && (
+        <div className="mt-auto flex flex-wrap gap-2">
+          {enCours ? (
+            <button type="button" onClick={onAbandonner} className={`${buttonOutline} flex-1`}>
+              Partie commencée : abandonner
+            </button>
+          ) : (
+            <button type="button" onClick={onJouer} className={`${buttonPrimary} flex-1`}>
+              Jouer la manche décisive
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function BilanDecisive({ r, x, moi, onFermer }: { r: DecisiveResultat; x: Decisive; moi: string; onFermer: () => void }) {
+  const autre = x.autre?.nickname ?? "ton adversaire";
+  const sienne = x.lanceur ? r.score_agent : r.score_lanceur;
+  let titre: string;
+  let texte: string;
+  if (r.attente) {
+    titre = "Manche jouée";
+    texte = `${nombre(r.score)}${r.motif ? ` (non comptée : ${r.motif})` : ""}. Il reste à ${autre} de jouer la sienne ; tu seras prévenu du résultat.`;
+  } else if (!r.termine) {
+    titre = "Encore égalité";
+    texte = `${nombre(r.score)} partout. Une nouvelle manche décisive vous attend tous les deux${r.numero ? ` (n° ${r.numero})` : ""}.`;
+  } else if (r.gagnant === moi) {
+    titre = "Gagné";
+    texte = `${nombre(r.score)} contre ${nombre(sienne)}.${r.gain ? ` Tu remportes ${zenis(r.gain)}.` : ""}`;
+  } else if (r.gagnant) {
+    titre = "Perdu";
+    texte = `${nombre(r.score)} contre ${nombre(sienne)}.${r.motif ? ` Manche non comptée : ${r.motif}.` : ""}`;
+  } else {
+    titre = "Égalité";
+    texte = `${nombre(r.score)} partout après la dernière manche décisive.${x.defi.mise > 0 ? " Chacun reprend sa mise." : ""}`;
+  }
+  return (
+    <div className="space-y-4">
+      <div
+        role="status"
+        className={clsx(
+          "rounded-xl border p-4 text-center",
+          r.gagnant === moi ? "border-green-300/50 bg-green-300/10" : r.termine && r.gagnant ? "border-red/50 bg-red/10" : "border-white/15 bg-white/[0.06]",
         )}
       >
         <p className="font-display text-3xl uppercase text-paper">{titre}</p>

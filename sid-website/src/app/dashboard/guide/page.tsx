@@ -115,7 +115,7 @@ const CHAPTERS: Chapter[] = [
     icon: "swords",
     href: "/dashboard/defis",
     body: () =>
-      "Un **défi** se joue sur un des mini-jeux du calendrier de l'avent ; la page les classe par famille, avec une courte description et une recherche.\n\nChoisis un jeu et fais tes **essais** : trois par jour et par jeu, puis ceux de l'objet « Essais de défi » de la boutique. Défie ensuite avec le score d'un de tes essais : un agent, ou tout le S.I.D. en disant combien d'agents peuvent le relever. Chacun mise autant et joue **la même partie**, aux mêmes obstacles, une seule fois. Le meilleur score emporte la mise de la manche, moins une petite commission pour la caisse commune ; à égalité, chacun reprend la sienne.\n\nUn défi que personne n'a relevé peut être supprimé : ta mise t'est rendue. Une manche abandonnée compte 0.",
+      "Un **défi** se joue sur un des mini-jeux du calendrier de l'avent ; la page les classe par famille, avec une courte description et une recherche.\n\nChoisis un jeu et fais tes **essais** : trois par jour et par jeu, puis ceux de l'objet « Essais de défi » de la boutique. Défie ensuite avec le score d'un de tes essais : un agent, ou tout le S.I.D. en disant combien d'agents peuvent le relever. Chacun mise autant et joue **la même partie**, aux mêmes obstacles, une seule fois. Le meilleur score emporte la mise de la manche, moins une petite commission pour la caisse commune. À égalité, vous rejouez tous les deux une **manche décisive** sur une nouvelle partie, sans nouvelle mise (jusqu'à trois) ; après la dernière égalité, chacun reprend sa mise.\n\nUn défi que personne n'a relevé peut être supprimé : ta mise t'est rendue. Une manche abandonnée compte 0.",
   },
   {
     id: "style",

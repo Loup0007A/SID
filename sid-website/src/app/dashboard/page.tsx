@@ -38,7 +38,7 @@ export default function DashboardHome() {
   // « À faire » : ce qui attend le membre (et l'administration) en ce moment.
   const [todo, setTodo] = useState<{ notifs: number; pending: number; alerts: number; deletions: number }>({ notifs: 0, pending: 0, alerts: 0, deletions: 0 });
   // Jeux (Lot 110, migration 0145) : défis à relever, case du jour de l'avent pas encore jouée.
-  const [jeux, setJeux] = useState<{ defis_pour_moi: number; defis_ouverts: number; avent?: { jour: number; nom: string } } | null>(null);
+  const [jeux, setJeux] = useState<{ defis_pour_moi: number; defis_ouverts: number; decisives?: number; avent?: { jour: number; nom: string } } | null>(null);
   const [wheel, reloadWheel] = useWheelAvailable();
   const wheelReady = !isTabHidden("roue") && !!wheel && wheel.enabled && wheel.active && wheel.available && wheel.prizes.length > 0;
 
@@ -149,6 +149,11 @@ export default function DashboardHome() {
             <SidIcon name="gift" /> Case {jeux.avent.jour} de l&apos;avent à jouer · {jeux.avent.nom}
           </Link>
         )}
+        {!!jeux?.decisives && !isTabHidden("defis") && (
+          <Link href="/dashboard/defis" scroll={false} className="glass-card border-gold/50 px-3 py-2 font-mono text-xs text-gold hover:border-gold">
+            <SidIcon name="swords" /> {jeux.decisives} manche{jeux.decisives > 1 ? "s" : ""} décisive{jeux.decisives > 1 ? "s" : ""} à jouer
+          </Link>
+        )}
         {!!jeux?.defis_pour_moi && !isTabHidden("defis") && (
           <Link href="/dashboard/defis" scroll={false} className="glass-card border-gold/50 px-3 py-2 font-mono text-xs text-gold hover:border-gold">
             <SidIcon name="swords" /> {jeux.defis_pour_moi} défi{jeux.defis_pour_moi > 1 ? "s t'attendent" : " t'attend"}
@@ -185,7 +190,7 @@ export default function DashboardHome() {
           </Link>
         )}
         {!wheelReady && myQuests.length === 0 && todo.notifs === 0 && todo.pending === 0 && todo.alerts === 0 && todo.deletions === 0 &&
-          !jeux?.avent && !jeux?.defis_pour_moi && !jeux?.defis_ouverts && (
+          !jeux?.avent && !jeux?.defis_pour_moi && !jeux?.defis_ouverts && !jeux?.decisives && (
           <Link href="/dashboard/quests" scroll={false} className="glass-card px-3 py-2 font-mono text-xs text-paper/70 hover:border-blue/50">
             Rien ne t&apos;attend pour l&apos;instant · voir les quêtes ouvertes →
           </Link>

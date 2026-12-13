@@ -437,8 +437,8 @@ function Tableau({ lignes }: { lignes: { rang: number; nom: string; points: numb
           </tr>
         </thead>
         <tbody>
-          {lignes.map((l) => (
-            <tr key={l.rang} className="border-b border-white/5">
+          {lignes.map((l, i) => (
+            <tr key={`${l.rang}-${i}`} className="border-b border-white/5">
               <td className="py-1 pr-2 font-mono">{l.rang}</td>
               <td className="break-words py-1 pr-2">{l.nom}</td>
               <td className="py-1 pr-2 text-right font-mono">{l.points.toLocaleString("fr-FR")}</td>

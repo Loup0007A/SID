@@ -1,11 +1,24 @@
-/** Défis entre agents (Lot 110 / 111, migrations 0145 et 0146). */
+/** Défis entre agents (Lot 110 / 111 / 123, migrations 0145, 0146 et 0148). */
 
 export type DefiAgent = { id: string; nickname: string; avatar_url: string | null };
+
+/** Manche décisive d'une manche à égalité (Lot 123). Scores donnés une fois jouée des deux côtés. */
+export type MancheDecisive = {
+  numero: number;
+  statut: "en_attente" | "terminee";
+  gagnant: string | null;
+  expire_at: string;
+  score_lanceur: number | null;
+  score_agent: number | null;
+  lanceur_a_joue: boolean;
+  agent_a_joue: boolean;
+};
 
 /** La manche d'un agent qui a relevé un défi. */
 export type Manche = {
   id: string;
-  statut: "en_cours" | "terminee";
+  /** « decisive » : égalité, les deux rejouent une manche décisive. */
+  statut: "en_cours" | "decisive" | "terminee";
   score: number | null;
   /** null : égalité (ou manche en cours). */
   gagnant: string | null;
@@ -13,6 +26,7 @@ export type Manche = {
   /** Raison d'une manche non comptée (pour ses deux joueurs seulement). */
   motif: string | null;
   fin: string | null;
+  decisives?: MancheDecisive[];
   agent: DefiAgent;
 };
 
@@ -72,6 +86,8 @@ export type Resultat = {
   gain: number | null;
   motif: string | null;
   fin: string;
+  /** Réglée en manche décisive (0148) : la dernière jouée. */
+  decisive?: { numero: number; mon_score: number | null; son_score: number | null } | null;
 };
 
 export type Dernier = {
@@ -84,6 +100,7 @@ export type Dernier = {
   score_agent: number;
   gagnant: "lanceur" | "agent" | null;
   fin: string;
+  decisive?: { numero: number; score_lanceur: number | null; score_agent: number | null } | null;
 };
 
 export type Palmares = { victoires: number; defaites: number; nuls: number; gains: number };
@@ -97,6 +114,7 @@ export type DefisEtat = {
     ouverts_max: number;
     essais_jour: number;
     places_max: number;
+    decisives_max?: number;
   };
   moi: { id: string; bac_a_sable: boolean; solde: number | null; credits: number; palmares: Palmares };
   jeux: DefiJeu[];
@@ -107,9 +125,46 @@ export type DefisEtat = {
   a_relever: Defi[];
   mes_defis: Defi[];
   manches_en_cours: { manche: string; debut: string; defi: Defi }[];
+  /** Mes manches décisives pas encore réglées (absent sans la 0148). */
+  decisives?: Decisive[];
   resultats: Resultat[];
   derniers: Dernier[];
   classement: (DefiAgent & Palmares)[];
+};
+
+/** Une manche décisive où je joue. */
+export type Decisive = {
+  id: string;
+  numero: number;
+  expire_at: string;
+  /** J'avais lancé le défi. */
+  lanceur: boolean;
+  autre: DefiAgent | null;
+  /** Le score égal de la première manche. */
+  score_egal: number;
+  debut: string | null;
+  mon_score: number | null;
+  j_ai_joue: boolean;
+  il_a_joue: boolean;
+  defi: Defi;
+};
+
+/** Réponse de defi_decisive_terminer / defi_decisive_abandonner. */
+export type DecisiveResultat = {
+  termine: boolean;
+  /** Jouée de mon côté, l'autre n'a pas encore joué. */
+  attente: boolean;
+  gagnant?: string | null;
+  gain?: number;
+  egalite?: boolean;
+  /** Encore égalité : la manche décisive suivante. */
+  decisive?: string | null;
+  numero: number;
+  score: number;
+  score_lanceur?: number;
+  score_agent?: number;
+  motif: string | null;
+  expire_at?: string;
 };
 
 /** Réponse de defi_terminer / defi_manche_abandonner. */
@@ -117,6 +172,8 @@ export type MancheResultat = {
   gagnant: string | null;
   gain: number;
   egalite: boolean;
+  /** Égalité : la manche décisive ouverte (0148). */
+  decisive?: string | null;
   score: number;
   a_battre: number;
   motif: string | null;

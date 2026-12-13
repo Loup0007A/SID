@@ -15,15 +15,16 @@ type Admin = {
   ouverts_max: number;
   essais_jour: number;
   places_max: number;
+  decisives_max?: number;
   objet: { id: string; name: string; price: number; actif: boolean } | null;
-  stats: { en_attente: number; joues_7j: number; joues: number; mises_7j: number; commission_totale: number; rejets_7j: number; essais_7j: number };
+  stats: { decisives?: number; en_attente: number; joues_7j: number; joues: number; mises_7j: number; commission_totale: number; rejets_7j: number; essais_7j: number };
 };
 
 export function DefisAdmin() {
   const supabase = useMemo(() => createClient(), []);
   const [d, setD] = useState<Admin | null>(null);
   const [absent, setAbsent] = useState(false);
-  const [f, setF] = useState({ actif: true, mise_max: "", commission: "", delai_heures: "", ouverts_max: "", essais_jour: "", places_max: "" });
+  const [f, setF] = useState({ actif: true, mise_max: "", commission: "", delai_heures: "", ouverts_max: "", essais_jour: "", places_max: "", decisives_max: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -40,6 +41,7 @@ export function DefisAdmin() {
       ouverts_max: String(a.ouverts_max),
       essais_jour: String(a.essais_jour ?? 3),
       places_max: String(a.places_max ?? 10),
+      decisives_max: String(a.decisives_max ?? 3),
     });
   }, [supabase]);
   useEffect(() => {
@@ -59,6 +61,7 @@ export function DefisAdmin() {
         ouverts_max: Number(f.ouverts_max),
         essais_jour: Number(f.essais_jour),
         places_max: Number(f.places_max),
+        ...(d?.decisives_max !== undefined ? { decisives_max: Number(f.decisives_max) } : {}),
       },
     });
     setBusy(false);
@@ -124,8 +127,15 @@ export function DefisAdmin() {
           <span className={labelClass}>Adversaires par défi (au plus)</span>
           <input type="number" min={1} max={50} step={1} value={f.places_max} onChange={(e) => setF({ ...f, places_max: e.target.value })} className={inputClass} />
         </label>
+        {d.decisives_max !== undefined && (
+          <label className="block space-y-1">
+            <span className={labelClass}>Manches décisives à égalité (0 : mises rendues)</span>
+            <input type="number" min={0} max={5} step={1} value={f.decisives_max} onChange={(e) => setF({ ...f, decisives_max: e.target.value })} className={inputClass} />
+          </label>
+        )}
         <p className="font-body text-xs text-paper/70 sm:col-span-2">
           La commission est prise sur le pot de chaque manche gagnée et versée à la caisse commune ; rien n&apos;est pris en cas d&apos;égalité.
+          {d.decisives_max ? ` À égalité, les deux rejouent une manche décisive sur une nouvelle partie, sans nouvelle mise, jusqu'à ${d.decisives_max} fois ; puis les mises sont rendues.${d.stats.decisives ? ` En cours : ${d.stats.decisives}.` : ""}` : ""}
           {d.objet
             ? ` Essais en plus : objet « ${d.objet.name} » à ${zenis(d.objet.price)}${d.objet.actif ? "" : " (retiré de la vente)"}, réglable dans la boutique.`
             : " Aucun objet « Essais de défi » dans la boutique : crée-en un (effet Essais de défi) pour en proposer."}
