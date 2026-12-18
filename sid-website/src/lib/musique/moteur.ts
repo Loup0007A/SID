@@ -10,7 +10,12 @@ import { ajouterPerso, lirePerso, listerPerso, supprimerPerso, type Perso } from
  * - trois façons de choisir : selon l'endroit (un morceau par endroit),
  *   toujours le même, ou une sélection jouée à la suite ou au hasard ;
  * - pendant un événement, ses morceaux passent avant (sauf mini-jeux et
- *   récap), à la suite ou un seul imposé, tant que le membre le veut (`fetes`) ;
+ *   récap), à la suite ou un seul imposé, tant que le membre le veut (`fetes`)
+ *   et qu'il choisit « selon l'endroit » : « toujours le même » et « ma
+ *   sélection » passent avant l'événement (Lot 124) ;
+ * - morceau précédent dans une suite, ajout à la sélection d'un geste,
+ *   minuteur d'arrêt, temps d'écoute par morceau (sur l'appareil) et
+ *   spectre pour le mini-lecteur (Lot 124) ;
  * - les morceaux du membre (fichiers de son appareil) se choisissent comme
  *   les autres et ne quittent pas le navigateur ;
  * - fondu enchaîné à puissance constante entre deux morceaux, chacun reprend
@@ -64,6 +69,10 @@ export type EtatMusique = {
   attente: boolean;
   chargement: boolean;
   erreur: boolean;
+  /** Un morceau précédent existe dans la suite en cours. */
+  retour: boolean;
+  /** Heure (Date.now()) où le minuteur coupera la musique, ou null. */
+  arretA: number | null;
 };
 
 const CLE = "sid-musique-v1";
@@ -201,6 +210,14 @@ function rangDe(cle: string): number {
   if (typeof rangs[cle] !== "number") retenirRang(cle, cle === "liste" ? 0 : Math.floor(Math.random() * 1000));
   return rangs[cle];
 }
+/** Rangs déjà joués dans chaque suite, pour « morceau précédent » (le temps de la visite). */
+const historique: Record<string, number[]> = {};
+function avancer(cle: string, r: number) {
+  const h = (historique[cle] ??= []);
+  h.push(rangDe(cle));
+  if (h.length > 30) h.shift();
+  retenirRang(cle, r);
+}
 function retenirRang(cle: string, r: number) {
   rangs[cle] = r;
   try {
@@ -210,7 +227,7 @@ function retenirRang(cle: string, r: number) {
   }
 }
 
-let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, evenement: null, rotation: false, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
+let etat: EtatMusique = { prefs: { ...PREFS_DEFAUT }, piste: null, lieu: null, evenement: null, rotation: false, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false, retour: false, arretA: null };
 let prefsLues = false;
 
 function publier(patch: Partial<EtatMusique>) {
@@ -250,7 +267,7 @@ export function etatMusique(): EtatMusique {
   return etat;
 }
 
-const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, evenement: null, rotation: false, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false };
+const ETAT_SERVEUR: EtatMusique = { prefs: PREFS_DEFAUT, piste: null, lieu: null, evenement: null, rotation: false, essai: null, persos: [], joue: false, attente: false, chargement: false, erreur: false, retour: false, arretA: null };
 export const etatServeur = () => ETAT_SERVEUR;
 
 /** Volume perçu : courbe quadratique, plafonnée pour rester une musique de fond. */
@@ -317,6 +334,7 @@ function contexte(): AudioContext | null {
     sourdineNoeud.connect(maitre).connect(ctx.destination);
     ctx.addEventListener("statechange", suivreEtat);
     document.addEventListener("visibilitychange", visibilite);
+    window.addEventListener("pagehide", () => ecoutesCache && ecrireEcoutes());
     return ctx;
   } catch {
     return null;
@@ -428,7 +446,7 @@ function planifier() {
             l.fini = false;
             return planifier();
           }
-          retenirRang(apres.suite, apres.rang);
+          avancer(apres.suite, apres.rang);
           appliquer(true, fin + SOUFFLE);
         }, reste * 1000);
       }
@@ -549,7 +567,11 @@ async function demarrer(cle: Piste, depuisDebut = false, enchaine?: number) {
   };
   lecture = l;
   planifier();
-  if (!minuteur) minuteur = setInterval(planifier, 500);
+  if (!minuteur)
+    minuteur = setInterval(() => {
+      planifier();
+      compterEcoute();
+    }, 500);
   publier({ chargement: false });
   suivreEtat();
 }
@@ -574,7 +596,8 @@ function toutArreter() {
 /** Rejoue le bon morceau après un changement (page, réglage, extrait). `enchaine` : heure de départ, à la fin d'un tour. */
 function appliquer(depuisDebut = false, enchaine?: number) {
   const cle = cible();
-  publier({ piste: cle, lieu: lieuCourant, evenement: evenementCourant, essai, rotation: (suite(prefs())?.liste.length ?? 0) > 1 });
+  const sp = suite(prefs());
+  publier({ piste: cle, lieu: lieuCourant, evenement: evenementCourant, essai, rotation: (sp?.liste.length ?? 0) > 1, retour: !!sp && (historique[sp.cle]?.length ?? 0) > 0 });
   if (!sonore()) return;
   if (!cle) return toutArreter();
   const c = contexte();
@@ -620,6 +643,12 @@ export function reglerMusique(patch: Partial<Omit<PrefsMusique, "active">>) {
   if (patch.volume !== undefined && ctx && maitre && !document.hidden) maitre.gain.setTargetAtTime(gainVolume(p.volume), ctx.currentTime, 0.05);
   if (patch.mode || patch.lieux || patch.evenements || patch.unique || patch.liste) {
     if (patch.liste || patch.mode) retenirRang("liste", Math.max(0, selection(p).indexOf(lecture?.cle ?? "filature")));
+    // L'extrait écouté devient la musique d'ici s'il vient d'être choisi : il continue sans couture.
+    if (essai && p.active) {
+      const k = essai;
+      essai = null;
+      if (cible() !== k) essai = k;
+    }
     appliquer();
   }
 }
@@ -633,8 +662,115 @@ export function refuserMusique() {
 export function suivant() {
   const s = suite(prefs());
   if (!s || s.liste.length < 2) return;
-  retenirRang(s.cle, lecture ? apresDe(lecture, s).rang : rangApres(s));
+  avancer(s.cle, lecture ? apresDe(lecture, s).rang : rangApres(s));
   appliquer(true);
+}
+
+/** Revient au morceau joué avant dans la suite en cours. */
+export function precedent() {
+  const s = suite(prefs());
+  const h = s && historique[s.cle];
+  if (!s || !h?.length) return;
+  retenirRang(s.cle, h.pop()!);
+  appliquer(true);
+}
+
+/** Ajoute le morceau à « ma sélection », ou l'en retire. */
+export function basculerSelection(cle: Piste) {
+  const l = prefs().liste;
+  reglerMusique({ liste: l.includes(cle) ? l.filter((k) => k !== cle) : [...l, cle] });
+}
+
+// --- Minuteur d'arrêt ---------------------------------------------------------
+let minuteurArret: ReturnType<typeof setTimeout> | null = null;
+
+/** Coupe la musique dans `minutes` (fondu de 8 s) ; null annule. */
+export function minuterArret(minutes: number | null) {
+  if (minuteurArret) clearTimeout(minuteurArret);
+  minuteurArret = null;
+  if (!minutes) return publier({ arretA: null });
+  const fin = Date.now() + minutes * 60000;
+  const FIN_FONDU = 8;
+  minuteurArret = setTimeout(() => {
+    if (ctx && maitre) {
+      maitre.gain.cancelScheduledValues(ctx.currentTime);
+      maitre.gain.setValueAtTime(maitre.gain.value, ctx.currentTime);
+      maitre.gain.linearRampToValueAtTime(0, ctx.currentTime + FIN_FONDU);
+    }
+    minuteurArret = setTimeout(() => {
+      minuteurArret = null;
+      essai = null;
+      activerMusique(false);
+      publier({ arretA: null });
+    }, FIN_FONDU * 1000);
+  }, Math.max(0, minutes * 60000 - FIN_FONDU * 1000));
+  publier({ arretA: fin });
+}
+
+// --- Temps d'écoute (sur l'appareil) ------------------------------------------
+const CLE_ECOUTES = "sid-musique-ecoutes-v1";
+let ecoutesCache: Record<string, number> | null = null;
+let dernierTic = 0;
+let aEcrire = 0;
+function lireEcoutes(): Record<string, number> {
+  if (ecoutesCache) return ecoutesCache;
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_ECOUTES) ?? "{}") as unknown;
+    ecoutesCache = v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k, n]) => estPiste(k) && typeof n === "number" && n > 0)) as Record<string, number> : {};
+  } catch {
+    ecoutesCache = {};
+  }
+  return ecoutesCache;
+}
+function ecrireEcoutes() {
+  try {
+    localStorage.setItem(CLE_ECOUTES, JSON.stringify(lireEcoutes()));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+/** Compte le temps passé à écouter le morceau en cours (pas les extraits). */
+function compterEcoute() {
+  const maintenant = Date.now();
+  const dt = dernierTic ? (maintenant - dernierTic) / 1000 : 0;
+  dernierTic = maintenant;
+  if (!lecture || essai || !ctx || ctx.state !== "running" || document.hidden || dt <= 0 || dt > 5) return;
+  const e = lireEcoutes();
+  e[lecture.cle] = (e[lecture.cle] ?? 0) + dt;
+  aEcrire += dt;
+  if (aEcrire >= 15) {
+    aEcrire = 0;
+    ecrireEcoutes();
+  }
+}
+
+/** Temps d'écoute par morceau sur cet appareil, du plus écouté au moins écouté. */
+export function ecoutes(): { cle: Piste; secondes: number }[] {
+  return Object.entries(lireEcoutes())
+    .map(([cle, secondes]) => ({ cle: cle as Piste, secondes }))
+    .sort((a, b) => b.secondes - a.secondes);
+}
+
+export function effacerEcoutes() {
+  ecoutesCache = {};
+  aEcrire = 0;
+  ecrireEcoutes();
+  publier({});
+}
+
+// --- Spectre ------------------------------------------------------------------
+let analyseur: AnalyserNode | null = null;
+/** Remplit `t` avec le spectre du son qui sort (0 à 255) ; faux si rien ne joue. */
+export function spectre(t: Uint8Array<ArrayBuffer>): boolean {
+  if (!ctx || !maitre || ctx.state !== "running" || !lecture) return false;
+  if (!analyseur) {
+    analyseur = ctx.createAnalyser();
+    analyseur.fftSize = 256;
+    analyseur.smoothingTimeConstant = 0.78;
+    (sourdineNoeud ?? maitre).connect(analyseur);
+  }
+  analyseur.getByteFrequencyData(t);
+  return true;
 }
 
 /** Écoute un extrait depuis le début (null : arrête l'extrait). À appeler dans un geste. */

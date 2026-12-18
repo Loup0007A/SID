@@ -2908,6 +2908,54 @@ p:is(.hw-greeting, .nl-greeting, .gc-greeting, .el-greeting, [class*="hd-greetin
   outline: 3px solid #c8261f;
   outline-offset: 2px;
 }
+/* Lot 124 : spectre, sélection d'un geste, minuteur d'arrêt. */
+.musique-spectre {
+  display: block;
+  width: 100%;
+  height: 26px;
+  margin-top: 0.4rem;
+  color: rgb(var(--encre) / 0.75);
+}
+.musique-coeur {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: rgb(var(--encre));
+}
+.musique-coeur svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.musique-coeur.is-on {
+  color: #c8261f;
+}
+.musique-coeur.is-on svg {
+  fill: currentColor;
+}
+.musique-coeur:hover {
+  background: rgb(var(--encre) / 0.08);
+}
+.musique-puce {
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--encre) / 0.35);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgb(var(--encre));
+}
+.musique-puce:hover {
+  border-color: rgb(var(--encre));
+}
+.musique-coeur:focus-visible,
+.musique-puce:focus-visible,
 .musique-choix:focus-visible,
 .musique-action:focus-visible,
 .musique-mode:focus-visible {

@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { MODES, OptionsPistes, useMusique } from "@/components/musique/Musique";
-import { activerMusique, ajouterFichiers, choixEvenement, ecouter, effacerFichier, infosPiste, reglerMusique, type Mode } from "@/lib/musique/moteur";
+import { activerMusique, ajouterFichiers, choixEvenement, ecouter, ecoutes, effacerEcoutes, effacerFichier, infosPiste, reglerMusique, type Mode } from "@/lib/musique/moteur";
 import { MAX_PERSO } from "@/lib/musique/perso";
 import { CLES_LIEUX, CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, MUSIQUES_EVENEMENT, ORDRE_EVENEMENTS, ORDRE_GENRES, estMorceau, nomEvenement, periodeEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
 import { Choices, SettingCard, Toggle } from "./ui";
 
 const duree = (s: number) => (s < 59.5 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`);
 const poids = (o: number) => `${(o / 1048576).toFixed(o < 10485760 ? 1 : 0).replace(".", ",")} Mo`;
+/** Temps d'écoute lisible : « 12 min », « 3 h 05 ». */
+const temps = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`);
+
 const FORMATS = "audio/*,.mp3,.ogg,.oga,.opus,.m4a,.aac,.wav,.flac,.webm";
 
 /** Réglages → Son (Lots 113-117) : la musique du site, gardée sur cet appareil. */
@@ -22,6 +25,14 @@ export function SonSettings() {
   const champ = useRef<HTMLInputElement>(null);
   // En quittant les réglages, l'extrait s'arrête.
   useEffect(() => () => ecouter(null), []);
+  // Temps d'écoute, relu de temps en temps (il avance pendant que la musique joue).
+  const [top, setTop] = useState<ReturnType<typeof ecoutes>>([]);
+  useEffect(() => {
+    const lire = () => setTop(ecoutes());
+    lire();
+    const t = setInterval(lire, 15000);
+    return () => clearInterval(t);
+  }, [piste]);
   useEffect(() => {
     if (!aEffacer) return;
     const t = setTimeout(() => setAEffacer(null), 4000);
@@ -120,6 +131,17 @@ export function SonSettings() {
       <SettingCard icon="clef" title="Comment choisir">
         <Choices<Mode> label="Façon de choisir" cols={3} value={prefs.mode} onChange={(v) => reglerMusique({ mode: v })} options={MODES.map((m) => ({ v: m.v, title: m.titre, hint: m.aide }))} />
 
+        {prefs.mode === "page" && prefs.fetes && evenement && (
+          <p className="son-avis" role="note">
+            En ce moment, les morceaux de l&apos;événement ({nomEvenement(evenement)}) passent avant ces choix, sauf dans les mini-jeux et le récap.{" "}
+            <button type="button" className="font-bold underline underline-offset-2" onClick={() => reglerMusique({ fetes: false })}>
+              Garder mes choix
+            </button>
+          </p>
+        )}
+        {prefs.mode !== "page" && evenement && (
+          <p className="reglage-intro">Ton choix passe aussi pendant les événements ({nomEvenement(evenement)} en ce moment).</p>
+        )}
         {prefs.mode === "page" && (
           <div className="space-y-2">
             {CLES_LIEUX.map((l) => (
@@ -156,7 +178,7 @@ export function SonSettings() {
           checked={prefs.fetes}
           onChange={(v) => reglerMusique({ fetes: v })}
           label="Musique de l'événement en priorité"
-          hint={`Pendant un événement, ses morceaux passent partout sauf dans les mini-jeux et le récap, quelle que soit la façon de choisir.${evenement ? ` En ce moment : ${nomEvenement(evenement)}.` : ""}`}
+          hint={`Avec « Selon l'endroit » : pendant un événement, ses morceaux passent partout sauf dans les mini-jeux et le récap. « Toujours le même » et « Ma sélection » gardent ton choix.${evenement ? ` En ce moment : ${nomEvenement(evenement)}.` : ""}`}
         />
         <div className="space-y-2">
           {evenements.map((ev) => (
@@ -176,6 +198,44 @@ export function SonSettings() {
         </div>
       </SettingCard>
 
+      {top.length > 0 && (
+        <SettingCard icon="trophy" title="Tes plus écoutés" intro={`Temps passé à écouter chaque morceau sur cet appareil : ${temps(top.reduce((a, x) => a + x.secondes, 0))} en tout. Les extraits ne comptent pas.`}>
+          <ol className="space-y-2">
+            {top.slice(0, 5).map((x, i) => {
+              const enEcoute = essai === x.cle;
+              const { titre } = infosPiste(x.cle, persos);
+              const part = x.secondes / top[0].secondes;
+              return (
+                <li key={x.cle} className="son-top">
+                  <span className="son-top-rang" aria-hidden>
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="reglage-ligne-titre block break-words">{titre}</span>
+                    <span className="son-top-barre" aria-hidden>
+                      <i style={{ width: `${Math.max(4, part * 100)}%` }} />
+                    </span>
+                    <span className="reglage-ligne-aide">{temps(x.secondes)}</span>
+                  </span>
+                  <button type="button" className="son-bouton" aria-pressed={enEcoute} onClick={() => ecouter(enEcoute ? null : x.cle)} aria-label={`${enEcoute ? "Arrêter" : "Écouter"} : ${titre}`}>
+                    {enEcoute ? "Arrêter" : "Écouter"}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <button
+            type="button"
+            className="son-bouton"
+            onClick={() => {
+              effacerEcoutes();
+              setTop([]);
+            }}
+          >
+            Remettre à zéro
+          </button>
+        </SettingCard>
+      )}
       <SettingCard icon="film" title="Les morceaux" intro="Écoute un extrait, même la musique coupée. Compositions originales du S.I.D., libres de droits (domaine public, CC0), jouées avec des instruments enregistrés par Versilian Studios (eux aussi dans le domaine public) ; les sources sont dans le dépôt, dossier scripts/musique.">
         {ORDRE_GENRES.filter((g) => g !== "fetes").map((g) => (
           <section key={g} aria-label={GENRES[g]}>

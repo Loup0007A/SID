@@ -5,7 +5,24 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import Link from "@/components/Lien";
 import { SidIcon } from "@/components/icons/SidIcon";
-import { abonner, activerMusique, choisirLieu, choixEvenement, etatMusique, etatServeur, infosPiste, refuserMusique, reglerMusique, sourdine, suivant, type Mode } from "@/lib/musique/moteur";
+import {
+  abonner,
+  activerMusique,
+  basculerSelection,
+  choisirLieu,
+  choixEvenement,
+  etatMusique,
+  etatServeur,
+  infosPiste,
+  minuterArret,
+  precedent,
+  refuserMusique,
+  reglerMusique,
+  sourdine,
+  spectre,
+  suivant,
+  type Mode,
+} from "@/lib/musique/moteur";
 import type { Perso } from "@/lib/musique/perso";
 import { CLES_MORCEAUX, GENRES, LIEUX, MORCEAUX, MUSIQUES_EVENEMENT, ORDRE_EVENEMENTS, ORDRE_GENRES, estEvenement, lieuPour, nomEvenement, type Evenement, type Piste } from "@/lib/musique/pistes";
 
@@ -34,7 +51,9 @@ export function MusiqueDirecteur({ pret }: { pret: boolean }) {
   const chemin = usePathname() ?? "/dashboard";
   const { prefs } = useMusique();
   const evenement = useEvenementAffiche();
-  const lieu = pret ? lieuPour(chemin, prefs.fetes ? evenement : null) : null;
+  // L'événement passe avant le choix « selon l'endroit » seulement : « toujours le même »
+  // et « ma sélection » sont des choix du membre, ils gardent la main (Lot 124).
+  const lieu = pret ? lieuPour(chemin, prefs.fetes && prefs.mode === "page" ? evenement : null) : null;
   useEffect(() => {
     if (lieu) choisirLieu(lieu, evenement);
   }, [lieu, evenement]);
@@ -94,6 +113,64 @@ export function OptionsPistes({ persos, avecStyle = false, tous }: { persos: Per
   );
 }
 
+/** Spectre du son qui sort, en barres (immobile si l'animation est réduite). */
+function Spectre({ actif }: { actif: boolean }) {
+  const toile = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = toile.current;
+    const g = c?.getContext("2d");
+    if (!c || !g || !actif) return;
+    const donnees = new Uint8Array(new ArrayBuffer(128));
+    const N = 24;
+    const lisse = new Float32Array(N);
+    const calme = document.documentElement.classList.contains("calme") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let id = 0;
+    const dessine = () => {
+      const r = window.devicePixelRatio || 1;
+      const w = c.clientWidth;
+      const h = c.clientHeight;
+      if (c.width !== Math.round(w * r)) c.width = Math.round(w * r);
+      if (c.height !== Math.round(h * r)) c.height = Math.round(h * r);
+      g.setTransform(r, 0, 0, r, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const ok = spectre(donnees);
+      const couleur = getComputedStyle(c).color;
+      const bw = w / N;
+      for (let i = 0; i < N; i++) {
+        // Bandes logarithmiques de 170 Hz à 15 kHz ; l'aigu, moins fort, est un peu relevé.
+        const a = Math.max(1, Math.round(90 ** (i / N)));
+        const b = Math.max(a + 1, Math.round(90 ** ((i + 1) / N)));
+        let m = 0;
+        for (let k = a; k < b; k++) m = Math.max(m, ok ? donnees[k] : 0);
+        const v = Math.min(1, (m / 255) * (1 + (0.9 * i) / N));
+        lisse[i] = calme ? v : lisse[i] * 0.55 + v * 0.45;
+        const bh = Math.max(2, lisse[i] ** 1.4 * h);
+        g.fillStyle = i % 6 === 5 ? "#c8261f" : couleur;
+        g.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+      }
+      if (!calme) id = requestAnimationFrame(dessine);
+    };
+    dessine();
+    const t = calme ? setInterval(dessine, 1000) : null;
+    return () => {
+      cancelAnimationFrame(id);
+      if (t) clearInterval(t);
+    };
+  }, [actif]);
+  return <canvas ref={toile} aria-hidden className="musique-spectre" />;
+}
+
+/** Temps restant avant l'arrêt, en minutes. */
+function useRestant(fin: number | null) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!fin) return;
+    const t = setInterval(() => force((n) => n + 1), 15000);
+    return () => clearInterval(t);
+  }, [fin]);
+  return fin ? Math.max(1, Math.ceil((fin - Date.now()) / 60000)) : null;
+}
+
 /** Bouton de l'en-tête et mini-lecteur : marche/arrêt, morceau, volume, façon de choisir. */
 export function MusiqueBouton() {
   const e = useMusique();
@@ -148,6 +225,8 @@ export function MusiqueBouton() {
   const bulle = !allume ? "Musique coupée" : e.erreur ? "Musique indisponible" : e.chargement ? "Musique : chargement…" : `Musique : ${titre ?? "…"}`;
   const fete = e.lieu === "fetes" && e.evenement ? e.evenement : null;
   const ici = e.lieu && e.lieu !== "fetes" ? e.lieu : "central";
+  const restant = useRestant(e.arretA);
+  const favori = !!e.piste && prefs.liste.includes(e.piste);
 
   return (
     <span ref={racine} className="relative shrink-0">
@@ -194,8 +273,25 @@ export function MusiqueBouton() {
             <p className="font-mono text-[11px] text-ink/70">
               {!allume ? "Coupée" : e.attente ? "Démarre au prochain clic" : e.chargement ? "Chargement…" : fete ? nomEvenement(fete) : prefs.mode === "liste" ? "Ma sélection" : prefs.mode === "un" ? "Toujours le même" : LIEUX[ici].nom}
             </p>
-            <p className="truncate font-body text-base font-extrabold text-ink">{titre ?? "—"}</p>
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 truncate font-body text-base font-extrabold text-ink">{titre ?? "—"}</p>
+              {e.piste && allume && (
+                <button
+                  type="button"
+                  onClick={() => basculerSelection(e.piste!)}
+                  aria-pressed={favori}
+                  aria-label={favori ? `Retirer ${titre} de ma sélection` : `Ajouter ${titre} à ma sélection`}
+                  title={favori ? "Dans ma sélection (toucher pour retirer)" : "Ajouter à ma sélection"}
+                  className={clsx("musique-coeur", favori && "is-on")}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden width="18" height="18">
+                    <path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z" />
+                  </svg>
+                </button>
+              )}
+            </div>
             {infos && <p className="truncate font-body text-xs text-ink/75">{infos.style}</p>}
+            {allume && <Spectre actif={e.joue} />}
           </div>
 
           {fete ? (
@@ -222,9 +318,16 @@ export function MusiqueBouton() {
             </label>
           )}
           {e.rotation && (
-            <button type="button" onClick={suivant} disabled={!allume} className="musique-action mt-2 w-full">
-              Morceau suivant
-            </button>
+            <div className="mt-2 grid grid-cols-[auto_1fr] gap-2">
+              <button type="button" onClick={precedent} disabled={!allume || !e.retour} className="musique-action px-3" aria-label="Morceau précédent" title="Morceau précédent">
+                <svg viewBox="0 0 24 24" aria-hidden width="16" height="16" fill="currentColor">
+                  <path d="M6 5h2.5v14H6zM20 5v14L9 12z" />
+                </svg>
+              </button>
+              <button type="button" onClick={suivant} disabled={!allume} className="musique-action">
+                Morceau suivant
+              </button>
+            </div>
           )}
 
           <label className="mt-3 flex items-center gap-3">
@@ -242,7 +345,24 @@ export function MusiqueBouton() {
             <span className="w-9 text-right font-mono text-xs text-ink/75">{Math.round(prefs.volume * 100)}</span>
           </label>
 
-          {e.evenement && (
+          {allume && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Couper la musique dans">
+              <span className="font-body text-xs font-semibold text-ink/80">{restant ? `Coupée dans ${restant} min` : "Couper dans"}</span>
+              {restant ? (
+                <button type="button" className="musique-puce" onClick={() => minuterArret(null)}>
+                  Annuler
+                </button>
+              ) : (
+                [15, 30, 60].map((m) => (
+                  <button key={m} type="button" className="musique-puce" onClick={() => minuterArret(m)}>
+                    {m} min
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
+          {e.evenement && prefs.mode === "page" && (
             <label className="musique-priorite mt-3">
               <input type="checkbox" checked={prefs.fetes} onChange={(ev) => reglerMusique({ fetes: ev.target.checked })} />
               <span>
